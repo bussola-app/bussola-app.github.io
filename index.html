@@ -320,6 +320,7 @@ details.gls dt{font-weight:600}details.gls dd{margin:0;color:var(--mut)}
 <script src="relatorio.js?v=8"></script>
 <script src="balancete.js?v=2"></script>
 <script src="calculadoras.js?v=2"></script>
+<script src="agenda.js?v=3"></script>
 
 <script>
 {
@@ -358,13 +359,15 @@ const IC={
  especialistas:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="13" cy="13" r="5"/><circle cx="27" cy="13" r="5" fill="#f4b41a" stroke="none"/><path d="M4 34c1-7 5-10 9-10s8 3 9 10M18 34c1-7 5-10 9-10s8 3 9 10"/></svg>'
 };
 const MOD=[
- ["ferramentas","Ferramentas","Calculadoras prontas: custo de importação, Ex-tarifário, frete e análise do balancete (DRE, balanço e indicadores)."],
+ ["ferramentas","Ferramentas","Calculadoras prontas: importação, frete, balancete, empréstimo (CET), investimento, preço, folha e rescisão."],
  ["legislacao","Legislação","O que a lei diz, o artigo e o link da fonte oficial."],
  ["processos","Desenho de processo","Raias, etapas, sistemas e controles de um processo."],
  ["documentos","Documentos","Rascunho de contrato, política, parecer ou e-mail."],
  ["consulta","Consultoria","Pergunta direta ao especialista da área."],
+ ["agenda","Agenda","Vencimentos fiscais e trabalhistas, lembretes, alertas do painel e histórico dos cálculos."],
  ["especialistas","Especialistas","Os 24 especialistas: perfil, temas e conversa direta."]
 ];
+if(window.AGENDA)IC.agenda=AGENDA.IC;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const brl=v=>"R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -423,13 +426,14 @@ const GLOSS={
  "W/M":"Weight or measure: no marítimo fracionado, cobra-se por tonelada ou por metro cúbico, o que for maior."
 };
 const dica=(t,rot)=>GLOSS[t]?`<span class="dica" tabindex="0" data-d="${esc(GLOSS[t])}">${esc(rot??t)}</span>`:esc(rot??t);
-if(window.BAL)Object.assign(GLOSS,BAL.GLOSS);if(window.CALC)Object.assign(GLOSS,CALC.GLOSS);
+if(window.BAL)Object.assign(GLOSS,BAL.GLOSS);if(window.CALC)Object.assign(GLOSS,CALC.GLOSS);if(window.AGENDA)Object.assign(GLOSS,AGENDA.GLOSS);
 const q=t=>GLOSS[t]?`<span class="dica q" tabindex="0" role="note" aria-label="${esc(t+": "+GLOSS[t])}" data-d="${esc(GLOSS[t])}">?</span>`:"";
 const glossario=L=>`<details class="gls"><summary>O que significa cada termo</summary><dl>${L.filter(t=>GLOSS[t]).map(t=>`<dt>${esc(t)}</dt><dd>${esc(GLOSS[t])}</dd>`).join("")}</dl></details>`;
 if(window.BAL)BAL.usar({$,esc,brl,num,dica,glossario});if(window.CALC)CALC.usar({esc,brl,num,dica,glossario,lerPainelDados});
 document.addEventListener("click",e=>{const d=e.target.closest(".dica");if(d){e.preventDefault();d.focus()}});
 const ladoDica=e=>{const d=e.target.closest&&e.target.closest(".dica");if(d)d.classList.toggle("dir",d.getBoundingClientRect().left>innerWidth/2)};document.addEventListener("mouseover",ladoDica);document.addEventListener("focusin",ladoDica);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+if(window.AGENDA)AGENDA.usar({esc,brl,num,dica,glossario,store,lerPainelDados,irPara:v=>{if(location.hash==="#"+v)mostrar();else location.hash=v}});
 const ag=id=>AG.find(a=>a[0]===id)||AG[22];
 let sample=null;
 const pend={q:"",agente:null,ferramenta:null};
@@ -949,7 +953,7 @@ T.cubagem.on=()=>{
   $("fk").addEventListener("input",go);$("fk").addEventListener("submit",e=>e.preventDefault());go();
 };
 V.ferramentas.on=()=>{
-  const abrir=t=>{for(const b of document.querySelectorAll("[data-t]"))b.setAttribute("aria-pressed",b.dataset.t===t);$("tw").innerHTML=T[t]();T[t].on();store.set("ferramenta",t)};
+  const abrir=t=>{for(const b of document.querySelectorAll("[data-t]"))b.setAttribute("aria-pressed",b.dataset.t===t);$("tw").innerHTML=T[t]();T[t].on();if(window.AGENDA)AGENDA.aposAbrir(t);store.set("ferramenta",t)};
   document.querySelector(".tools").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t)abrir(t.dataset.t)});
   abrir(pend.ferramenta&&T[pend.ferramenta]?pend.ferramenta:(T[store.get("ferramenta")]?store.get("ferramenta"):"importacao"));pend.ferramenta=null;
 };
@@ -998,6 +1002,7 @@ function mostrar(){
   if(v==="atendimento")$("bq").focus({preventScroll:true});
 }
 addEventListener("hashchange",mostrar);mostrar();
+if(window.AGENDA){V.agenda=AGENDA.html;V.agenda.on=AGENDA.on;if(location.hash==="#agenda")mostrar();AGENDA.badge()}
 
 (async()=>{
   try{const s=await window.claude?.use?.("sample");if(s)sample=s}catch(e){}

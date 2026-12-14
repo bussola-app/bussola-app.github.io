@@ -61,3 +61,10 @@ Em Ferramentas (`calculadoras.js`), com as mesmas contas dos scripts das skills 
 - **Preço pelo markup divisor** (custos-br): tributos por dentro (Tema 69), Simples, despesas, margem e tributos por fora (IPI, CBS, IBS).
 - **Salário líquido e custo do empregado** (folha-br, tabelas de 2026): INSS, IRRF com a redução da Lei 15.270/2025, encargos, provisões e custo por hora.
 - **Rescisão** (custo-demissao-calculator): sem justa causa, pedido, acordo e justa causa; aviso proporcional com projeção, 13º e férias por avos, multa e saque do FGTS, custo para a empresa.
+
+## Agenda e histórico
+Aba **Agenda** (`agenda.js`), tudo guardado só no navegador:
+- **Vencimentos** dos próximos 60 dias por regime (Simples, Presumido, Real) e com ou sem empregados: salário, FGTS, INSS, IRRF, DAS, PIS/COFINS, IRPJ/CSLL, EFD-Reinf e 13º, com feriados nacionais e a regra de antecipar ou prorrogar. Exporta `.ics` para Outlook e Google Agenda (12 meses, aviso 3 dias antes).
+- **Lembretes** próprios (uma vez, mensal ou anual) e **alertas do painel** (cotação, indicador ou PTAX acima ou abaixo de um valor).
+- **Histórico de cálculos**: cada ferramenta tem "Salvar no histórico"; dá para reabrir com as mesmas premissas e comparar dois cálculos (premissas que mudaram e diferença de cada resultado).
+- O menu mostra quantos avisos há (vencimento em até 5 dias, lembrete no prazo ou alerta disparado).
