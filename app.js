@@ -112,7 +112,7 @@ const ladoDica=e=>{const d=e.target.closest&&e.target.closest(".dica");if(d)d.cl
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 if(window.AGENDA)AGENDA.usar({esc,brl,num,dica,glossario,store,lerPainelDados,irPara:v=>{if(location.hash==="#"+v)mostrar();else location.hash=v}});
 const ag=id=>AG.find(a=>a[0]===id)||AG[22];
-let sample=null;
+let sample=null,BUSCA=false;
 const pend={q:"",agente:null,ferramenta:null};
 
 $("nav").innerHTML=[["inicio","Início"],["atendimento","Atendimento"],["especialistas","Especialistas"],...MOD.filter(m=>m[0]!=="especialistas").map(m=>[m[0],m[1]])].map(([h,n])=>`<a href="#${h}" id="n-${h}">${n}</a>`).join("");
@@ -149,14 +149,14 @@ Pedido: ${q}`,{modelTier:"quick"});
 
 /* ---------- pedir ao especialista ---------- */
 const CTX={marina:"Use a skill comex-br: valor aduaneiro = FOB+frete+seguro+capatazia; II sobre o VA (TEC; Ex-tarifário reduz para BK/BIT sem similar nacional, Res. Gecex 512/2023); IPI sobre VA+II; PIS-Imp 2,10% e COFINS-Imp 9,65% sobre o VA (regra geral, Lei 10.865/2004); AFRMM 8% do frete marítimo de longo curso; taxa do Siscomex R$ 115,67 + valor por adição; ICMS por dentro; Reporto até 31/12/2028 (Lei 14.787/2023); a partir de 01/01/2027 (EC 132, ADCT arts. 126 e 127; LC 214/2025): PIS/COFINS extintos e trocados pela CBS (alíquota de referência menos 0,1 p.p., a fixar pelo Senado), IBS de 0,1%, IPI zerado salvo produtos com industrialização incentivada na ZFM; base da CBS/IBS na importação = VA + II + IS + Siscomex + AFRMM + antidumping, sem IPI, ICMS e ISS (art. 69); crédito no regime regular, inclusive Presumido (art. 78), e integral e imediato para bens de capital (art. 108)."};
-function persona(a){return `Você é ${a[1]}, especialista em ${a[2]} da equipe da Bússola. Atende gestores de empresas brasileiras (finanças, controladoria, fiscal, operações e jurídico). Responda em português do Brasil, curto e direto, no padrão brasileiro (CPC/IFRS e legislação vigente). Marque [VERIFICAR] o que depender de norma, alíquota ou data que possa ter mudado. Skills de referência: ${a[3].join(", ")}. ${CTX[a[0]]||""}`}
+function persona(a){return `Hoje é ${new Date().toLocaleDateString("pt-BR")}. ${BUSCA?"Você tem busca na web: para leis, PECs, emendas, medidas provisórias, decretos, alíquotas, índices, prazos e qualquer fato recente ou pedido de 'última', 'atual' ou 'vigente', pesquise antes de responder, prefira fontes oficiais (planalto.gov.br, camara.leg.br, senado.leg.br, gov.br, DOU) e ponha em fontes os links que encontrou. Nunca diga que não consegue buscar em tempo real.":"Sem busca na web nesta resposta: diga até que data vai a sua informação e marque [VERIFICAR] o que pode ter mudado."} Você é ${a[1]}, especialista em ${a[2]} da equipe da Bússola. Atende gestores de empresas brasileiras (finanças, controladoria, fiscal, operações e jurídico). Responda em português do Brasil, curto e direto, no padrão brasileiro (CPC/IFRS e legislação vigente). Marque [VERIFICAR] o que depender de norma, alíquota ou data que possa ter mudado. Skills de referência: ${a[3].join(", ")}. ${CTX[a[0]]||""}`}
 async function pedir(prompt,out,btn,json){
   if(!sample){out.innerHTML=`As respostas dos especialistas ficam na versão com especialistas da Bússola: <a href="https://bussola-app.github.io/especialistas/" target="_blank" rel="noopener">abrir a versão com especialistas</a>.`;return null}
   btn.disabled=true;const t0=Date.now();
-  const tk=()=>{out.innerHTML=`<span class="espera"><i></i>${json?"Montando o relatório: resumo, análise e gráficos":"Pensando"}… ${Math.round((Date.now()-t0)/1000)} s</span>`};tk();const iv=setInterval(tk,1000);
+  const tk=()=>{out.innerHTML=`<span class="espera"><i></i>${BUSCA?"Pesquisando na web e ":""}${json?(BUSCA?"montando":"Montando")+" o relatório: resumo, análise e gráficos":(BUSCA?"pensando":"Pensando")}… ${Math.round((Date.now()-t0)/1000)} s</span>`};tk();const iv=setInterval(tk,1000);
   try{
-    if(json){const v=await sample.json(prompt,{modelTier:"default"});clearInterval(iv);out.textContent="";return v}
-    const r=await sample(prompt,{cache:false,onText:({text})=>{out.textContent=text}});out.textContent=r.text;return r.text;
+    if(json){const v=await sample.json(prompt,BUSCA?{modelTier:"default",webSearch:true}:{modelTier:"default"});clearInterval(iv);out.textContent="";return v}
+    const r=await sample(prompt,{cache:false,...(BUSCA?{webSearch:true}:{}),onText:({text})=>{out.textContent=text}});out.textContent=r.text;return r.text;
   }catch(e){clearInterval(iv);out.textContent=e&&e.code==="rate_limited"?"Muitos pedidos seguidos; tente daqui a pouco.":e&&e.code==="not_granted"?"Sem permissão para usar o Claude neste app.":"Não foi possível responder agora.";return null}
   finally{clearInterval(iv);btn.disabled=false}
 }
@@ -683,7 +683,7 @@ addEventListener("hashchange",mostrar);mostrar();
 if(window.AGENDA){V.agenda=AGENDA.html;V.agenda.on=AGENDA.on;if(location.hash==="#agenda")mostrar();AGENDA.badge()}
 
 (async()=>{
-  try{const s=await window.claude?.use?.("sample");if(s)sample=s}catch(e){}
+  try{const s=await window.claude?.use?.("sample");if(s){sample=s;try{BUSCA=!!(await s.limits()).webSearch}catch(e){}}}catch(e){}
   try{const d=await window.claude?.use?.("desktop");if(d&&!d.fs&&d.install){const st=await d.install.state();const b=$("inst");
     if(st==="available"){b.hidden=false;b.onclick=()=>d.install.request()}
     else if(st==="installed"&&d.install.open){b.hidden=false;b.textContent="Abrir o app";b.onclick=()=>d.install.open()}}}catch(e){}
