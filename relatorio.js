@@ -26,7 +26,7 @@ function normalizar(r) {
   };
   const t = r.tabela;
   if (t && A(t.colunas).length && A(t.linhas).length)
-    o.tabela = { titulo: S(t.titulo), colunas: t.colunas.map(S), linhas: t.linhas.filter(Array.isArray).slice(0, 60).map(l => t.colunas.map((_, i) => S(l[i]))) };
+    o.tabela = { titulo: S(t.titulo) || "Tabela", colunas: t.colunas.map(S), linhas: t.linhas.filter(Array.isArray).slice(0, 60).map(l => t.colunas.map((_, i) => S(l[i]))) };
   for (const g of A(r.graficos)) {
     if (!g || !A(g.rotulos).length || !A(g.series).length) continue;
     const rot = g.rotulos.map(S).slice(0, 24);
@@ -119,6 +119,10 @@ function imagem(g, tipo) {
   });
 }
 
+/* tópicos do sumário: os títulos de seção, na ordem em que aparecem (tela, Word e PDF) */
+const topicos = o => [o.resumo && "Resumo", o.analise && "Análise", ...o.secoes.map(x => x.titulo), o.tabela && o.tabela.titulo,
+  o.recomendacoes.length && "Recomendações", o.verificar.length && "Pontos a verificar", o.glossario.length && "Glossário", o.fontes.length && "Fontes"].filter(Boolean);
+
 /* ---------- 3. relatório na tela ---------- */
 function blocos(t) {
   return String(t || "").split(/\n{2,}/).map(b => b.trim()).filter(Boolean).map(b => {
@@ -146,13 +150,14 @@ function html(o, m) {
   return `<article class="rel">
   <header><p class="rel-k">${esc(m.tipo || "Relatório")} · ${esc(m.especialista || "Bússola")} · ${esc(m.data || dataHoje())}</p><h2>${esc(o.titulo)}</h2>
   ${m.pedido ? `<p class="rel-p"><b>Solicitação:</b> ${esc(m.pedido)}</p>` : ""}</header>
+  ${topicos(o).length >= 3 ? `<nav class="rel-s" aria-label="Sumário"><h3>Sumário</h3><ol>${topicos(o).map((t, i) => `<li><button type="button" data-s="${i}">${esc(t)}</button></li>`).join("")}</ol></nav>` : ""}
   ${o.resumo ? `<section class="rel-r"><h3>Resumo</h3>${par(o.resumo)}</section>` : ""}
   ${o.destaques.length ? `<div class="rel-d">${o.destaques.map(d => `<div><span>${esc(d.rotulo)}</span><b>${esc(d.valor)}</b></div>`).join("")}</div>` : ""}
   ${o.graficos.length ? fig(o.graficos[0], 0) : ""}
   ${sec("Análise", par(o.analise))}
   ${o.graficos.slice(1).map((g, i) => fig(g, i + 1)).join("")}
   ${o.secoes.map(s => `<section>${s.titulo ? `<h3>${esc(s.titulo)}</h3>` : ""}${par(s.texto)}</section>`).join("")}
-  ${o.tabela ? `<section>${o.tabela.titulo ? `<h3>${esc(o.tabela.titulo)}</h3>` : ""}${tab(o.tabela.colunas, o.tabela.linhas)}</section>` : ""}
+  ${o.tabela ? `<section><h3>${esc(o.tabela.titulo)}</h3>${tab(o.tabela.colunas, o.tabela.linhas)}</section>` : ""}
   ${sec("Recomendações", lista(o.recomendacoes))}${sec("Pontos a verificar", lista(o.verificar))}
   ${o.glossario.length ? `<section><h3>Glossário</h3><dl>${o.glossario.map(g => `<dt>${esc(g.termo)}</dt><dd>${esc(g.significado)}</dd>`).join("")}</dl></section>` : ""}
   ${o.fontes.length ? `<section class="rel-f"><h3>Fontes</h3><ul>${o.fontes.map(f => `<li>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nome)}</a>` : esc(f.nome)}</li>`).join("")}</ul></section>` : ""}
@@ -160,6 +165,10 @@ function html(o, m) {
 </article>`;
 }
 function desenhar(raiz, o) {
+  for (const art of raiz.querySelectorAll(".rel")) {
+    const nav = art.querySelector(".rel-s"); if (!nav) continue;
+    nav.addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (!b) return; const h = art.querySelectorAll("section>h3")[+b.dataset.s]; if (h) h.scrollIntoView({ block: "start" }) });
+  }
   for (const el of raiz.querySelectorAll(".rel-svg")) {
     const g = o.graficos[+el.dataset.g]; if (!g) continue;
     let w0 = 0; const pinta = () => { const w = el.clientWidth; if (w && Math.abs(w - w0) > 4) { w0 = w; el.innerHTML = svg(g, w).svg } };
@@ -169,6 +178,7 @@ function desenhar(raiz, o) {
 function texto(o, m) {
   const L = [o.titulo, (m.tipo || "Relatório") + " · " + (m.especialista || "Bússola") + " · " + (m.data || dataHoje())];
   if (m.pedido) L.push("Solicitação: " + m.pedido);
+  if (topicos(o).length >= 3) L.push("", "SUMÁRIO", ...topicos(o).map((t, i) => (i + 1) + ". " + t));
   if (o.resumo) L.push("", "RESUMO", o.resumo);
   if (o.destaques.length) L.push("", ...o.destaques.map(d => d.rotulo + ": " + d.valor));
   if (o.analise) L.push("", "ANÁLISE", o.analise);
@@ -221,13 +231,18 @@ async function docx(o, m) {
   const gW = i => imgs[i] ? wp(o.graficos[i].titulo + (o.graficos[i].unidade ? " (" + o.graficos[i].unidade + ")" : ""), { st: "Legenda" }) + wimg(i, imgs[i]) + (notaG(o.graficos[i]) ? wp(notaG(o.graficos[i]), { i: 1, c: "666666", sz: 17 }) : "") : "";
   let b = wp("BÚSSOLA", { st: "Marca" }) + wp(o.titulo, { st: "Title" }) + wp(`${m.tipo || "Relatório"} · ${m.especialista || "Bússola"} · ${m.data || dataHoje()}`, { st: "Subtitle" });
   if (m.pedido) b += wp("Solicitação: " + m.pedido, { i: 1, c: "555555" });
+  const TP = topicos(o);
+  if (TP.length >= 3) {
+    const ent = (t, i) => `<w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr>${i === 0 ? '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-1" \\h \\z \\u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' : ""}${run(t)}${i === TP.length - 1 ? '<w:r><w:fldChar w:fldCharType="end"/></w:r>' : ""}</w:p>`;
+    b += wp("Sumário", { st: "SumTitulo" }) + TP.map(ent).join("");
+  }
   if (o.resumo) b += wp("Resumo", { st: "Heading1" }) + blocos(o.resumo).map(x => x.lista ? x.lista.map(i => wp("• " + i, { ind: 1 })).join("") : wp(x.p, { sh: "FFF6DD" })).join("");
   if (o.destaques.length) b += wtab(o.destaques.map(d => d.rotulo), [o.destaques.map(d => d.valor)]);
   if (o.graficos.length) b += gW(0);
   if (o.analise) b += wp("Análise", { st: "Heading1" }) + wtexto(o.analise);
   o.graficos.slice(1).forEach((_, i) => b += gW(i + 1));
   for (const s of o.secoes) b += (s.titulo ? wp(s.titulo, { st: "Heading1" }) : "") + wtexto(s.texto);
-  if (o.tabela) b += (o.tabela.titulo ? wp(o.tabela.titulo, { st: "Heading1" }) : "") + wtab(o.tabela.colunas, o.tabela.linhas);
+  if (o.tabela) b += wp(o.tabela.titulo, { st: "Heading1" }) + wtab(o.tabela.colunas, o.tabela.linhas);
   for (const [t, L] of [["Recomendações", o.recomendacoes], ["Pontos a verificar", o.verificar]]) if (L.length) b += wp(t, { st: "Heading1" }) + L.map(x => wp("• " + x, { ind: 1 })).join("");
   if (o.glossario.length) b += wp("Glossário", { st: "Heading1" }) + o.glossario.map(g => `<w:p><w:pPr><w:ind w:left="360" w:hanging="220"/></w:pPr>${run("• " + g.termo + ": ", { b: 1, c: "143D59" })}${run(g.significado)}</w:p>`).join("");
   if (o.fontes.length) b += wp("Fontes", { st: "Heading1" }) + o.fontes.map(f => wp("• " + f.nome + (f.url ? " — " + f.url : ""), { ind: 1, sz: 18 })).join("");
@@ -241,13 +256,16 @@ async function docx(o, m) {
     + st("Subtitle", "Subtitle", '<w:spacing w:after="200"/>', '<w:color w:val="666666"/><w:sz w:val="19"/>')
     + st("Marca", "Marca", '<w:spacing w:after="0"/>', '<w:b/><w:color w:val="B7860B"/><w:sz w:val="17"/><w:spacing w:val="20"/>')
     + st("Heading1", "heading 1", '<w:keepNext/><w:spacing w:before="280" w:after="100"/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="F4B41A"/></w:pBdr><w:outlineLvl w:val="0"/>', '<w:b/><w:color w:val="143D59"/><w:sz w:val="28"/>', '<w:qFormat/>')
+    + st("SumTitulo", "Sumário", '<w:keepNext/><w:spacing w:before="200" w:after="80"/>', '<w:b/><w:color w:val="143D59"/><w:sz w:val="26"/>')
+    + st("TOC1", "toc 1", '<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9628"/></w:tabs><w:spacing w:after="60"/>', '<w:color w:val="1A5FB4"/>')
     + st("Legenda", "Legenda", '<w:keepNext/><w:spacing w:before="160" w:after="60"/>', '<w:b/><w:color w:val="444444"/><w:sz w:val="19"/>')
     + `</w:styles>`;
-  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${imgs.map((im, i) => im ? `<Relationship Id="rIdG${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/g${i + 1}.png"/>` : "").join("")}</Relationships>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdC" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${imgs.map((im, i) => im ? `<Relationship Id="rIdG${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/g${i + 1}.png"/>` : "").join("")}</Relationships>`;
   return zip([
-    { nome: "[Content_Types].xml", dados: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>` },
+    { nome: "[Content_Types].xml", dados: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>` },
     { nome: "_rels/.rels", dados: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>` },
-    { nome: "word/document.xml", dados: doc }, { nome: "word/styles.xml", dados: estilos }, { nome: "word/_rels/document.xml.rels", dados: rels },
+    { nome: "word/document.xml", dados: doc }, { nome: "word/styles.xml", dados: estilos },
+    { nome: "word/settings.xml", dados: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${TP.length >= 3 ? '<w:updateFields w:val="true"/>' : ""}<w:defaultTabStop w:val="708"/></w:settings>` }, { nome: "word/_rels/document.xml.rels", dados: rels },
     ...imgs.map((im, i) => im ? { nome: `word/media/g${i + 1}.png`, dados: im.dados } : null).filter(Boolean)
   ], "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 }
@@ -287,7 +305,8 @@ async function pdf(o, m) {
     L.forEach((l, i) => { cabe(sz * lh); y -= sz * lh; if (i === 0 && marca) T(marca, M + ind - 11, y + sz * .3, sz, false, c); T(l, M + ind, y + sz * .3, sz, b, c) });
     y -= depois;
   };
-  const titulo = t => { cabe(40); y -= 14; para(t, { sz: 13.5, b: true, c: NAVY, depois: 2 }); Lh(M, M + LW, y + 1, "#f4b41a", 1.2); y -= 8 };
+  const marcas = [];
+  const titulo = t => { cabe(40); marcas.push({ t, p: pags.length - 1, y }); y -= 14; para(t, { sz: 13.5, b: true, c: NAVY, depois: 2 }); Lh(M, M + LW, y + 1, "#f4b41a", 1.2); y -= 8 };
   const texto = t => blocos(t).forEach(b => b.lista ? b.lista.forEach((x, i) => para(x, { ind: 14, marca: b.num ? (i + 1) + "." : "•", depois: 2 })) : para(b.p));
   const tabela = (cols, linhas) => {
     const sz = 8.8, pad = 4;
@@ -323,6 +342,11 @@ async function pdf(o, m) {
   y = PH - hb - 22;
   para(`${m.tipo || "Relatório"} · ${m.especialista || "Bússola"} · ${m.data || dataHoje()}`, { sz: 9.5, c: MUT, depois: 2 });
   if (m.pedido) para("Solicitação: " + m.pedido, { sz: 9.5, c: "#444444", depois: 4 });
+  const TP = topicos(o), LH = 16; let sum = null;
+  if (TP.length >= 3) {
+    cabe(40 + TP.length * LH); y -= 14; para("Sumário", { sz: 12.5, b: true, c: NAVY, depois: 4 });
+    sum = { p: pags.length - 1, y }; R(M, y - TP.length * LH - 8, LW, TP.length * LH + 8, "#f1f4f7"); y -= TP.length * LH + 18;
+  }
   if (o.resumo) {
     titulo("Resumo");
     const L = blocos(o.resumo).flatMap(b => b.lista ? b.lista.map(x => "• " + x) : [b.p]).join("\n"), Q = quebra(win(L), 11, false, LW - 20), h = Q.length * 11 * 1.45 + 16;
@@ -337,11 +361,21 @@ async function pdf(o, m) {
   if (o.analise) { titulo("Análise"); texto(o.analise) }
   o.graficos.slice(1).forEach((_, i) => grafico(i + 1));
   for (const s of o.secoes) { if (s.titulo) titulo(s.titulo); texto(s.texto) }
-  if (o.tabela) { if (o.tabela.titulo) titulo(o.tabela.titulo); tabela(o.tabela.colunas, o.tabela.linhas) }
+  if (o.tabela) { titulo(o.tabela.titulo); tabela(o.tabela.colunas, o.tabela.linhas) }
   for (const [t, L] of [["Recomendações", o.recomendacoes], ["Pontos a verificar", o.verificar]]) if (L.length) { titulo(t); L.forEach(x => para(x, { ind: 14, marca: "•", depois: 2 })) }
   if (o.glossario.length) { titulo("Glossário"); o.glossario.forEach(g => para(g.termo + ": " + g.significado, { sz: 10, ind: 14, marca: "•", depois: 3 })) }
   if (o.fontes.length) { titulo("Fontes"); o.fontes.forEach(f => para(f.nome + (f.url ? " — " + f.url : ""), { sz: 9, ind: 14, marca: "•", depois: 2 })) }
   y -= 6; para("Gerado pela Bússola. Informação de apoio: confira normas, alíquotas e prazos na fonte oficial antes de decidir.", { sz: 8.5, c: MUT });
+  const annots = pags.map(() => []), base0 = 5 + imgs.length;
+  if (sum) {
+    ops = pags[sum.p];
+    marcas.forEach((mk, i) => {
+      const yy = sum.y - 4 - (i + 1) * LH, n = String(mk.p + 1), t = (i + 1) + ". " + mk.t, wt = larg(win(t), 10.5, false), wn = larg(n, 10.5, false);
+      T(t, M + 10, yy + 4, 10.5, false, "#1a5fb4"); T(n, M + LW - 10 - wn, yy + 4, 10.5, false, INK);
+      ops.push(`${rgb("#9aa5b1")} RG 0.8 w [0.8 2.4] 0 d ${(M + 16 + wt).toFixed(2)} ${(yy + 5).toFixed(2)} m ${(M + LW - 16 - wn).toFixed(2)} ${(yy + 5).toFixed(2)} l S [] 0 d`);
+      annots[sum.p].push(`<< /Type /Annot /Subtype /Link /Rect [${M} ${yy.toFixed(2)} ${M + LW} ${(yy + LH).toFixed(2)}] /Border [0 0 0] /Dest [${base0 + mk.p * 2} 0 R /XYZ 0 ${(mk.y + 6).toFixed(2)} null] >>`);
+    });
+  }
   pags.forEach((p, i) => { ops = p; Lh(M, PW - M, 36, "#dddddd"); T("Bússola · " + (m.data || dataHoje()), M, 24, 8, false, MUT); const s = `Página ${i + 1} de ${pags.length}`; T(s, PW - M - larg(win(s), 8, false), 24, 8, false, MUT) });
   /* objetos */
   const lat = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u };
@@ -353,7 +387,7 @@ async function pdf(o, m) {
   obj[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
   obj[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
   const xo = imgs.map((im, i) => im ? `/Im${i} ${5 + i} 0 R` : "").join(" ");
-  pags.forEach((p, i) => { const c = p.join("\n"); obj[base + i * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << ${xo} >> >> /Contents ${base + i * 2 + 1} 0 R >>`; obj[base + i * 2 + 1] = [`<< /Length ${lat(c).length} >>\nstream\n`, c, "\nendstream"] });
+  pags.forEach((p, i) => { const c = p.join("\n"); obj[base + i * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << ${xo} >> >>${annots[i].length ? " /Annots [" + annots[i].join(" ") + "]" : ""} /Contents ${base + i * 2 + 1} 0 R >>`; obj[base + i * 2 + 1] = [`<< /Length ${lat(c).length} >>\nstream\n`, c, "\nendstream"] });
   add("%PDF-1.4\n%âãÏÓ\n");
   const total = base + pags.length * 2 - 1;
   for (let n = 1; n <= total; n++) {
