@@ -1,7 +1,7 @@
 /* Bússola: service worker. Rede primeiro (sempre a versão mais nova quando há internet);
    sem internet, usa a última cópia guardada. Só cuida dos arquivos do próprio app:
    cotações, Supabase, fontes e a página /especialistas/ seguem direto para a rede. */
-const VERSAO = "bussola-v8";
+const VERSAO = "bussola-v9";
 const BASE = ["./", "index.html", "app.css", "app.js", "relatorio.js", "balancete.js", "demonstracoes.js", "calculadoras.js", "escalas.js", "agenda.js", "manifest.webmanifest",
   "icones/icone-192.png", "icones/icone-512.png", "icones/apple-touch-icon.png", "icones/favicon-48.png"];
 

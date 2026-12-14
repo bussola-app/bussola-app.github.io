@@ -182,7 +182,7 @@ async function buscaOnline(q,a){
   const out=$("out"),btn=$("go");if(btn)btn.disabled=true;const t0=Date.now();
   const tk=()=>{out.innerHTML=`<span class="espera"><i></i>Pesquisando agora na internet (Câmara, Senado, agências oficiais, Wikipédia e notícias)… ${Math.round((Date.now()-t0)/1000)} s</span>`};tk();const iv=setInterval(tk,1000);
   try{
-    const r=await fetch(SB_URL+"/functions/v1/busca?q="+encodeURIComponent(q)+(a?"&esp="+encodeURIComponent(a[1]+", especialista em "+a[2].split(":")[0]):""),{headers:{apikey:SB_KEY}});
+    const r=await fetch(SB_URL+"/functions/v1/busca?q="+encodeURIComponent(q)+(a?"&esp="+encodeURIComponent(a[1]+", especialista em "+a[2].split(":")[0]):""));
     const d=await r.json();if(!r.ok)throw new Error(d&&d.erro||"HTTP "+r.status);
     out.textContent="";
     if(!d.trechos.length){out.textContent="Não achei nada nas fontes públicas consultadas agora. Tente outras palavras (ex.: o número da lei ou o assunto).";return null}
@@ -282,9 +282,10 @@ function pintarPainel(p){
   lista();
 }
 /* fora do claude.ai (GitHub Pages): lê o painel da tabela public.app_painel no Supabase (só leitura, chave pública) */
-const SB_URL="https://dixxgbxftmqfvuhilciy.supabase.co",SB_KEY="sb_publishable_j0mKJYI1dMaAy_GGUXFbbw_8dU4FNj9";
+/* nenhuma chave no navegador: as leituras passam pelas funções "dados" e "busca" do Supabase, que guardam a chave no servidor */
+const SB_URL="https://dixxgbxftmqfvuhilciy.supabase.co",SB_DADOS=t=>SB_URL+"/functions/v1/dados?t="+t;
 async function painelSupabase(msg){
-  const ler=async()=>{try{const r=await fetch(SB_URL+"/rest/v1/app_painel?id=eq.atual&select=dados",{headers:{apikey:SB_KEY}});
+  const ler=async()=>{try{const r=await fetch(SB_DADOS("painel"));
       if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();
       if(j.length&&j[0].dados)pintarPainel(j[0].dados);else msg("O painel ainda não foi atualizado.")}
     catch(e){msg("Não deu para ler o painel agora.")}};
@@ -293,7 +294,7 @@ async function painelSupabase(msg){
 /* dados do painel para outras telas (ex.: PTAX na calculadora de importação) */
 async function lerPainelDados(){
   if(window.__painel)return window.__painel;
-  try{if(!window.claude||!claude.use){const r=await fetch(SB_URL+"/rest/v1/app_painel?id=eq.atual&select=dados",{headers:{apikey:SB_KEY}});const j=await r.json();return window.__painel=(j[0]&&j[0].dados)||null}
+  try{if(!window.claude||!claude.use){const r=await fetch(SB_DADOS("painel"));const j=await r.json();return window.__painel=(j[0]&&j[0].dados)||null}
     const db=await claude.use("db");if(!db)return null;
     return await new Promise(res=>{let u=null;u=db.doc("painel/atual").onSnapshot(s=>{res(s.exists?(window.__painel=s.data()):null);setTimeout(()=>{try{u&&u()}catch(e){}},0)},()=>res(null))});
   }catch(e){return null}}
@@ -441,12 +442,11 @@ async function base(){
   if(!carregando)carregando=(async()=>{
     /* fora do claude.ai: a base vem do Supabase (tabelas ncm_arvore, ncm_itens e comex_fontes); se falhar, usa o arquivo */
     if(!(window.claude&&claude.use))try{const e=$("prog");if(e)e.textContent="Carregando as tabelas oficiais do banco de dados…";
-      const h={apikey:SB_KEY,"Content-Type":"application/json"};
       /* versão da base (resposta pequena); se o navegador já tem a mesma, não baixa de novo */
-      const v=await fetch(SB_URL+"/rest/v1/comex_fontes?id=eq.atual&select=gerado,carregado_em",{headers:h}).then(r=>r.ok?r.json():[]).catch(()=>[]);
+      const v=await fetch(SB_DADOS("fontes"),{cache:"no-store"}).then(r=>r.ok?r.json():[]).catch(()=>[]);
       const ver=v[0]?v[0].gerado+"|"+v[0].carregado_em:"",loc=ver&&await cacheLer(ver);
       if(loc&&loc.itens){BASE=loc;return BASE}
-      const q=await fetch(SB_URL+"/rest/v1/rpc/comex_base",{method:"POST",headers:h,body:"{}"});
+      const q=await fetch(SB_DADOS("base"),{cache:"no-store"});
       if(q.ok){const j=await q.json();if(j&&j.itens&&Object.keys(j.itens).length){BASE=j;if(ver)cacheGravar(ver,j);return BASE}}}catch(e){}
     const r=await fetch("dados-comex.json");if(!r.ok)throw new Error("HTTP "+r.status);
     const tot=+r.headers.get("content-length")||0,rd=r.body.getReader();let rec=0;const ch=[];
