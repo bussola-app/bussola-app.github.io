@@ -21,6 +21,7 @@ function normalizar(r) {
     secoes: A(r.secoes).filter(s => s && (s.titulo || s.texto)).map(s => ({ titulo: S(s.titulo), texto: S(s.texto) })),
     tabela: null, graficos: [],
     recomendacoes: A(r.recomendacoes).map(S).filter(Boolean), verificar: A(r.verificar).map(S).filter(Boolean),
+    glossario: A(r.glossario).filter(g => g && g.termo && g.significado).slice(0, 15).map(g => ({ termo: S(g.termo), significado: S(g.significado) })),
     fontes: A(r.fontes).map(f => typeof f === "string" ? { nome: f } : f).filter(f => f && (f.nome || f.url)).map(f => ({ nome: S(f.nome) || S(f.url), url: /^https:\/\//.test(S(f.url)) ? S(f.url) : "" }))
   };
   const t = r.tabela;
@@ -128,7 +129,17 @@ function blocos(t) {
 const par = t => blocos(t).map(b => b.lista ? `<${b.num ? "ol" : "ul"}>${b.lista.map(i => `<li>${esc(i)}</li>`).join("")}</${b.num ? "ol" : "ul"}>` : `<p>${esc(b.p).replace(/\n/g, "<br>")}</p>`).join("");
 const tab = (c, L) => `<div class="rel-t"><table><thead><tr>${c.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${L.map(l => `<tr>${l.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const dadosG = g => `<details><summary>Ver os dados</summary>${tab(["", ...g.series.map(s => s.nome)], g.rotulos.map((r, i) => [r, ...g.series.map(s => s.valores[i] == null ? "" : comU(s.valores[i], g.unidade))]))}</details>`;
-const fig = (g, i) => `<figure class="rel-g"><figcaption>${esc(g.titulo)}${g.unidade ? ` <small>(${esc(g.unidade)})</small>` : ""}</figcaption><div class="rel-svg" data-g="${i}"></div>${dadosG(g)}</figure>`;
+/* legenda de leitura do gráfico: unidade, abreviações e cores */
+const notaG = g => {
+  const v = g.series.flatMap(s => s.valores).filter(x => x != null), a = Math.max(...v.map(Math.abs)), L = [];
+  if (g.unidade) L.push("Valores em " + g.unidade);
+  if (a >= 1e9) L.push("bi = bilhões"); if (a >= 1e6) L.push("mi = milhões"); if (a >= 1e4) L.push("mil = milhares");
+  if (g.series.length > 1) L.push("cada cor é uma série, como na legenda acima do gráfico");
+  if (g.tipo === "linha") L.push("o número no fim de cada linha é o último valor");
+  if (v.some(x => x < 0)) L.push("barras à esquerda do eixo são valores negativos");
+  return L.length ? L.join("; ") + "." : "";
+};
+const fig = (g, i) => `<figure class="rel-g"><figcaption>${esc(g.titulo)}${g.unidade ? ` <small>(${esc(g.unidade)})</small>` : ""}</figcaption><div class="rel-svg" data-g="${i}"></div>${notaG(g) ? `<p class="rel-gn">${esc(notaG(g))}</p>` : ""}${dadosG(g)}</figure>`;
 function html(o, m) {
   const sec = (t, c) => c ? `<section><h3>${esc(t)}</h3>${c}</section>` : "";
   const lista = L => L.length ? `<ul>${L.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
@@ -143,6 +154,7 @@ function html(o, m) {
   ${o.secoes.map(s => `<section>${s.titulo ? `<h3>${esc(s.titulo)}</h3>` : ""}${par(s.texto)}</section>`).join("")}
   ${o.tabela ? `<section>${o.tabela.titulo ? `<h3>${esc(o.tabela.titulo)}</h3>` : ""}${tab(o.tabela.colunas, o.tabela.linhas)}</section>` : ""}
   ${sec("Recomendações", lista(o.recomendacoes))}${sec("Pontos a verificar", lista(o.verificar))}
+  ${o.glossario.length ? `<section><h3>Glossário</h3><dl>${o.glossario.map(g => `<dt>${esc(g.termo)}</dt><dd>${esc(g.significado)}</dd>`).join("")}</dl></section>` : ""}
   ${o.fontes.length ? `<section class="rel-f"><h3>Fontes</h3><ul>${o.fontes.map(f => `<li>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nome)}</a>` : esc(f.nome)}</li>`).join("")}</ul></section>` : ""}
   <p class="rel-n">Gerado pela Bússola. Informação de apoio: confira normas, alíquotas e prazos na fonte oficial antes de decidir.</p>
 </article>`;
@@ -165,6 +177,7 @@ function texto(o, m) {
   if (o.tabela) L.push("", (o.tabela.titulo || "TABELA").toUpperCase(), o.tabela.colunas.join("\t"), ...o.tabela.linhas.map(l => l.join("\t")));
   if (o.recomendacoes.length) L.push("", "RECOMENDAÇÕES", ...o.recomendacoes.map(x => "- " + x));
   if (o.verificar.length) L.push("", "PONTOS A VERIFICAR", ...o.verificar.map(x => "- " + x));
+  if (o.glossario.length) L.push("", "GLOSSÁRIO", ...o.glossario.map(g => g.termo + ": " + g.significado));
   if (o.fontes.length) L.push("", "FONTES", ...o.fontes.map(f => "- " + f.nome + (f.url ? " " + f.url : "")));
   return L.join("\n");
 }
@@ -205,7 +218,7 @@ function wimg(i, im) {
 const wtexto = t => blocos(t).map(b => b.lista ? b.lista.map((x, i) => wp((b.num ? (i + 1) + ". " : "• ") + x, { ind: 1 })).join("") : wp(b.p)).join("");
 async function docx(o, m) {
   const imgs = []; for (const g of o.graficos) { try { imgs.push(await imagem(g, "image/png")) } catch (e) { imgs.push(null) } }
-  const gW = i => imgs[i] ? wp(o.graficos[i].titulo + (o.graficos[i].unidade ? " (" + o.graficos[i].unidade + ")" : ""), { st: "Legenda" }) + wimg(i, imgs[i]) : "";
+  const gW = i => imgs[i] ? wp(o.graficos[i].titulo + (o.graficos[i].unidade ? " (" + o.graficos[i].unidade + ")" : ""), { st: "Legenda" }) + wimg(i, imgs[i]) + (notaG(o.graficos[i]) ? wp(notaG(o.graficos[i]), { i: 1, c: "666666", sz: 17 }) : "") : "";
   let b = wp("BÚSSOLA", { st: "Marca" }) + wp(o.titulo, { st: "Title" }) + wp(`${m.tipo || "Relatório"} · ${m.especialista || "Bússola"} · ${m.data || dataHoje()}`, { st: "Subtitle" });
   if (m.pedido) b += wp("Solicitação: " + m.pedido, { i: 1, c: "555555" });
   if (o.resumo) b += wp("Resumo", { st: "Heading1" }) + blocos(o.resumo).map(x => x.lista ? x.lista.map(i => wp("• " + i, { ind: 1 })).join("") : wp(x.p, { sh: "FFF6DD" })).join("");
@@ -216,6 +229,7 @@ async function docx(o, m) {
   for (const s of o.secoes) b += (s.titulo ? wp(s.titulo, { st: "Heading1" }) : "") + wtexto(s.texto);
   if (o.tabela) b += (o.tabela.titulo ? wp(o.tabela.titulo, { st: "Heading1" }) : "") + wtab(o.tabela.colunas, o.tabela.linhas);
   for (const [t, L] of [["Recomendações", o.recomendacoes], ["Pontos a verificar", o.verificar]]) if (L.length) b += wp(t, { st: "Heading1" }) + L.map(x => wp("• " + x, { ind: 1 })).join("");
+  if (o.glossario.length) b += wp("Glossário", { st: "Heading1" }) + o.glossario.map(g => `<w:p><w:pPr><w:ind w:left="360" w:hanging="220"/></w:pPr>${run("• " + g.termo + ": ", { b: 1, c: "143D59" })}${run(g.significado)}</w:p>`).join("");
   if (o.fontes.length) b += wp("Fontes", { st: "Heading1" }) + o.fontes.map(f => wp("• " + f.nome + (f.url ? " — " + f.url : ""), { ind: 1, sz: 18 })).join("");
   b += wp("Gerado pela Bússola. Informação de apoio: confira normas, alíquotas e prazos na fonte oficial antes de decidir.", { st: "Legenda" });
   const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
@@ -297,7 +311,8 @@ async function pdf(o, m) {
     const g = o.graficos[i], im = imgs[i]; if (!im) return;
     const w = LW, h = w * im.H / im.W; cabe(h + 26); y -= 6;
     para(g.titulo + (g.unidade ? " (" + g.unidade + ")" : ""), { sz: 10, b: true, c: "#444444", depois: 4 });
-    y -= h; ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${M} ${y.toFixed(2)} cm /Im${i} Do Q`); y -= 10;
+    y -= h; ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${M} ${y.toFixed(2)} cm /Im${i} Do Q`); y -= 4;
+    if (notaG(g)) para(notaG(g), { sz: 8.5, c: MUT, depois: 2 }); y -= 6;
   };
   novo();
   /* capa: faixa azul com o título */
@@ -324,6 +339,7 @@ async function pdf(o, m) {
   for (const s of o.secoes) { if (s.titulo) titulo(s.titulo); texto(s.texto) }
   if (o.tabela) { if (o.tabela.titulo) titulo(o.tabela.titulo); tabela(o.tabela.colunas, o.tabela.linhas) }
   for (const [t, L] of [["Recomendações", o.recomendacoes], ["Pontos a verificar", o.verificar]]) if (L.length) { titulo(t); L.forEach(x => para(x, { ind: 14, marca: "•", depois: 2 })) }
+  if (o.glossario.length) { titulo("Glossário"); o.glossario.forEach(g => para(g.termo + ": " + g.significado, { sz: 10, ind: 14, marca: "•", depois: 3 })) }
   if (o.fontes.length) { titulo("Fontes"); o.fontes.forEach(f => para(f.nome + (f.url ? " — " + f.url : ""), { sz: 9, ind: 14, marca: "•", depois: 2 })) }
   y -= 6; para("Gerado pela Bússola. Informação de apoio: confira normas, alíquotas e prazos na fonte oficial antes de decidir.", { sz: 8.5, c: MUT });
   pags.forEach((p, i) => { ops = p; Lh(M, PW - M, 36, "#dddddd"); T("Bússola · " + (m.data || dataHoje()), M, 24, 8, false, MUT); const s = `Página ${i + 1} de ${pags.length}`; T(s, PW - M - larg(win(s), 8, false), 24, 8, false, MUT) });

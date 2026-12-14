@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bússola</title>
-<meta name="claude:search" content="Bússola: aplicativo de uma equipe de especialistas com painel de cotações (dólar, euro, libra, yuan, bitcoin em reais e em dólar, bolsa) e manchetes de reforma tributária, jurídico e mercado: a recepção pergunta o que a pessoa busca, entende o pedido e abre o módulo certo, com o especialista certo. Módulos de ferramentas e calculadoras, legislação, desenho de processo, documentos, consultoria e diretório da equipe. As respostas saem como relatório legível, com resumo, análise e gráficos, e podem ser baixadas em Word e PDF. Parece um portal de atendimento corporativo com busca no centro.">
+<meta name="claude:search" content="Bússola: aplicativo de uma equipe de especialistas com painel de cotações (dólar, euro, libra, yuan, bitcoin em reais e em dólar, bolsa) e manchetes de reforma tributária, jurídico e mercado: a recepção pergunta o que a pessoa busca, entende o pedido e abre o módulo certo, com o especialista certo. Módulos de ferramentas e calculadoras, legislação, desenho de processo, documentos, consultoria e diretório da equipe. As respostas saem como relatório legível, com resumo, análise, gráficos e glossário das siglas, e podem ser baixadas em Word e PDF. Parece um portal de atendimento corporativo com busca no centro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -279,6 +279,21 @@ footer.rod{background:var(--band);border-top:3px solid var(--hot);padding:28px m
 footer.rod .in{max-width:var(--w);margin:auto;display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;align-items:center}
 footer.rod b{font:700 16px var(--h);color:#fff}
 footer.rod nav{display:flex;flex-wrap:wrap;gap:6px 18px}footer.rod a{color:#fff;text-decoration:underline;text-decoration-color:rgba(244,180,26,.6);text-underline-offset:4px}
+/* dicas: significado de siglas e legendas (passar o mouse ou tocar) */
+.dica{border-bottom:1px dotted currentColor;cursor:help;position:relative;outline-offset:2px}
+.dica.q{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid var(--line);border-radius:50%;font:600 11px var(--t);color:var(--mut);margin-left:5px;vertical-align:1px}
+.dica:hover::after,.dica:focus::after{content:attr(data-d);position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:max-content;max-width:min(280px,80vw);background:#0b2335;color:#fff;border:1px solid var(--hot);border-radius:6px;padding:8px 10px;font:400 12.5px/1.45 var(--t);white-space:normal;text-transform:none;letter-spacing:0;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.dica.dir:hover::after,.dica.dir:focus::after{left:auto;right:0}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--mut);margin:10px 0 0}
+.leg b{color:var(--ink);font-weight:600}
+details.gls{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+details.gls summary{cursor:pointer;font:600 13.5px var(--t);color:var(--hot);min-height:36px;display:flex;align-items:center}
+details.gls dl{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:6px 14px;margin:6px 0 0;font-size:13.5px}
+details.gls dt{font-weight:600}details.gls dd{margin:0;color:var(--mut)}
+@media(max-width:560px){details.gls dl{grid-template-columns:minmax(0,1fr)}details.gls dd{margin-bottom:6px}}
+.rel dl{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr);gap:6px 16px;margin:0;font-size:14.5px}.rel dt{font-weight:600;color:#143d59}.rel dd{margin:0}
+@media(max-width:560px){.rel dl{grid-template-columns:minmax(0,1fr)}.rel dd{margin-bottom:6px}}
+.rel-gn{margin:2px 0 0!important;font-size:12.5px;color:#666}
 @media(prefers-reduced-motion:reduce){.espera i{animation:none}}
 @media(prefers-reduced-motion:reduce){.tick .tr{animation:none}}
 @media(prefers-reduced-motion:reduce){.land h1 em,.chip-live i{animation:none}}
@@ -295,7 +310,7 @@ footer.rod nav{display:flex;flex-wrap:wrap;gap:6px 18px}footer.rod a{color:#fff;
 <footer class="rod"><div class="in"><span><b>Bússola</b> · especialistas em finanças, fiscal, comex, jurídico e operações</span>
   <nav><a href="https://bussola-app.github.io/">App</a><a href="https://bussola-app.github.io/especialistas/">Versão com especialistas</a><a href="https://github.com/bussola-app/bussola-app.github.io">Código</a></nav>
   <small>Informação de apoio. Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</small></div></footer>
-<script src="relatorio.js?v=2"></script>
+<script src="relatorio.js?v=3"></script>
 
 <script>
 {
@@ -345,6 +360,51 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const brl=v=>"R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=(v,d=2)=>v.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+/* glossário: significado das siglas e legendas usadas no app e nos relatórios */
+const GLOSS={
+ "Variação":"Quanto o preço mudou desde o fechamento anterior, em %. ▲ verde = subiu; ▼ vermelho = caiu; ■ = estável.",
+ "Linha do mês":"Mini gráfico com os fechamentos dos últimos 30 dias. Verde se o último valor está acima do primeiro; vermelho se está abaixo.",
+ "Ibovespa":"Principal índice da bolsa brasileira (B3): média das ações mais negociadas, em pontos.",
+ "S&P 500":"Índice das 500 maiores empresas dos Estados Unidos, em pontos.",
+ "pts":"Pontos: unidade dos índices de bolsa; não é valor em reais.",
+ "ON":"Ação ordinária: dá direito a voto nas assembleias.",
+ "PN":"Ação preferencial: sem voto (ou voto restrito), com preferência no recebimento de dividendos. PNA e PNB são classes de PN.",
+ "Código":"Código de negociação na bolsa: quatro letras da empresa e número da classe (3 = ON, 4 = PN, 5 = PNA).",
+ "USD":"Dólar dos Estados Unidos. Dólar comercial é o usado em importação, exportação e contratos.",
+ "EUR":"Euro, moeda da zona do euro.",
+ "GBP":"Libra esterlina, moeda do Reino Unido.",
+ "CNY":"Yuan (renminbi), moeda da China. Referência para importações chinesas.",
+ "BTC":"Bitcoin, criptomoeda. Mostrado em reais e em dólares; varia muito mais que as moedas.",
+ "NCM":"Nomenclatura Comum do Mercosul: código de 8 dígitos que classifica a mercadoria e define as alíquotas de II e IPI.",
+ "TEC":"Tarifa Externa Comum do Mercosul: alíquota padrão do Imposto de Importação para cada NCM.",
+ "Anexo II":"Lista de exceções à TEC: alíquota de II que o Brasil aplica no lugar da TEC para algumas NCMs.",
+ "II":"Imposto de Importação (federal), calculado sobre o valor aduaneiro.",
+ "IPI":"Imposto sobre Produtos Industrializados (federal). Na importação, incide sobre o valor aduaneiro mais o II.",
+ "PIS/COFINS-Importação":"Contribuições federais cobradas na importação sobre o valor aduaneiro (Lei 10.865/2004). A partir de 2027 a CBS as substitui.",
+ "ICMS":"Imposto estadual. Na importação é calculado por dentro: o próprio ICMS entra na base de cálculo.",
+ "AFRMM":"Adicional ao Frete para Renovação da Marinha Mercante: 8% do frete marítimo de longo curso.",
+ "Taxa do Siscomex":"Taxa de uso do sistema de comércio exterior: valor fixo por declaração mais um valor por adição.",
+ "Valor aduaneiro":"Base dos tributos de importação: mercadoria + frete + seguro até o porto de destino + capatazia, conforme o Incoterm.",
+ "Capatazia":"Movimentação da carga no porto ou aeroporto de destino até o armazém. Entra no valor aduaneiro.",
+ "Incoterm":"Regra internacional que define quem paga frete, seguro e riscos até cada ponto (ex.: EXW, FOB, CIF, DDP).",
+ "Câmbio fiscal":"Taxa de câmbio usada pela Receita para converter a fatura em reais na data do registro da declaração.",
+ "Ex-tarifário":"Redução temporária do II para máquina (BK) ou equipamento de informática (BIT) sem produção nacional equivalente.",
+ "BK/BIT":"Bens de capital (máquinas e equipamentos) / bens de informática e telecomunicações.",
+ "Adição":"Cada grupo de mercadorias da mesma NCM e mesmas condições dentro da declaração de importação.",
+ "DI/DUIMP":"Declaração de Importação registrada na Receita Federal. A DUIMP substitui a DI no Portal Único.",
+ "Desembolso":"Tudo que sai do caixa na importação: mercadoria, frete, tributos, taxas e despesas.",
+ "Crédito":"Tributo pago na importação que pode ser abatido nos impostos a pagar depois. Depende do regime tributário.",
+ "Custo líquido":"Desembolso menos os créditos: o valor que vai para o estoque.",
+ "Fator de nacionalização":"Custo líquido dividido pela fatura em reais. Ex.: 1,34 significa que a mercadoria custa 34% a mais depois de nacionalizada.",
+ "Lucro Real / Presumido":"Regimes de apuração do IR. No Real há crédito de PIS/COFINS; no Presumido, não.",
+ "Peso cubado":"Peso calculado pelo volume da carga. O frete é cobrado pelo maior entre o peso real e o cubado.",
+ "W/M":"Weight or measure: no marítimo fracionado, cobra-se por tonelada ou por metro cúbico, o que for maior."
+};
+const dica=(t,rot)=>GLOSS[t]?`<span class="dica" tabindex="0" data-d="${esc(GLOSS[t])}">${esc(rot??t)}</span>`:esc(rot??t);
+const q=t=>GLOSS[t]?`<span class="dica q" tabindex="0" role="note" aria-label="${esc(t+": "+GLOSS[t])}" data-d="${esc(GLOSS[t])}">?</span>`:"";
+const glossario=L=>`<details class="gls"><summary>O que significa cada termo</summary><dl>${L.filter(t=>GLOSS[t]).map(t=>`<dt>${esc(t)}</dt><dd>${esc(GLOSS[t])}</dd>`).join("")}</dl></details>`;
+document.addEventListener("click",e=>{const d=e.target.closest(".dica");if(d){e.preventDefault();d.focus()}});
+const ladoDica=e=>{const d=e.target.closest&&e.target.closest(".dica");if(d)d.classList.toggle("dir",d.getBoundingClientRect().left>innerWidth/2)};document.addEventListener("mouseover",ladoDica);document.addEventListener("focusin",ladoDica);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const ag=id=>AG.find(a=>a[0]===id)||AG[22];
 let sample=null;
@@ -397,8 +457,8 @@ async function pedir(prompt,out,btn,json){
 }
 /* formato fixo de toda resposta: relatório com resumo, destaques, análise, gráficos, seções, tabela e fontes */
 const FORMATO=`Responda só com JSON válido, sem Markdown (sem #, ** ou crases), neste formato:
-{"titulo":"título curto do relatório","resumo":"2 a 4 frases com a resposta direta à solicitação","destaques":[{"rotulo":"nome curto","valor":"número ou fato-chave"}],"analise":"análise em 2 a 4 parágrafos separados por \\n\\n","secoes":[{"titulo":"...","texto":"parágrafos separados por \\n\\n; listas com cada item numa linha começando por '- '"}],"tabela":{"titulo":"...","colunas":["..."],"linhas":[["..."]]},"graficos":[{"tipo":"barras|colunas|linha","titulo":"o que o gráfico mostra","unidade":"R$|%|dias|...","rotulos":["..."],"series":[{"nome":"...","valores":[0]}]}],"recomendacoes":["ação objetiva"],"verificar":["o que conferir na fonte"],"fontes":[{"nome":"norma ou fonte","url":"https://..."}]}
-Regras: destaques são até 4 números ou fatos-chave. Inclua 1 ou 2 gráficos sempre que houver números que se comparem (valores, alíquotas, prazos, custos, cenários, evolução no tempo); "barras" compara categorias, "colunas" compara poucos cenários, "linha" mostra evolução no tempo; valores são números puros. Se os números forem estimativas ou exemplo, diga isso na análise. Sem números para comparar, use "graficos":[]. Use "tabela":null quando não houver tabela útil. Só cite URL oficial que você tenha certeza de que existe.`;
+{"titulo":"título curto do relatório","resumo":"2 a 4 frases com a resposta direta à solicitação","destaques":[{"rotulo":"nome curto","valor":"número ou fato-chave"}],"analise":"análise em 2 a 4 parágrafos separados por \\n\\n","secoes":[{"titulo":"...","texto":"parágrafos separados por \\n\\n; listas com cada item numa linha começando por '- '"}],"tabela":{"titulo":"...","colunas":["..."],"linhas":[["..."]]},"graficos":[{"tipo":"barras|colunas|linha","titulo":"o que o gráfico mostra","unidade":"R$|%|dias|...","rotulos":["..."],"series":[{"nome":"...","valores":[0]}]}],"recomendacoes":["ação objetiva"],"verificar":["o que conferir na fonte"],"glossario":[{"termo":"sigla ou termo técnico","significado":"explicação curta em linguagem simples"}],"fontes":[{"nome":"norma ou fonte","url":"https://..."}]}
+Regras: destaques são até 4 números ou fatos-chave. Inclua 1 ou 2 gráficos sempre que houver números que se comparem (valores, alíquotas, prazos, custos, cenários, evolução no tempo); "barras" compara categorias, "colunas" compara poucos cenários, "linha" mostra evolução no tempo; valores são números puros. Se os números forem estimativas ou exemplo, diga isso na análise. Sem números para comparar, use "graficos":[]. Use "tabela":null quando não houver tabela útil. No glossário, explique de 3 a 10 siglas, termos técnicos e legendas usados no relatório e nos gráficos (ex.: NCG, PMR, CDI, CPC 25), para um gestor que não é da área. Só cite URL oficial que você tenha certeza de que existe.`;
 function mostrarRel(o,meta,extra){
   $("res").innerHTML=`<div class="relbar"><button type="button" id="rw">Baixar em Word</button><button type="button" id="rp">Baixar em PDF</button><button type="button" class="g" id="rc">Copiar</button><small id="rmsg"></small></div>${Rel.html(o,meta)}${extra||""}`;
   Rel.desenhar($("res"),o);ligarRel(o,meta,$("rw"),$("rp"),$("rmsg"));
@@ -465,7 +525,7 @@ function pintarPainel(p){
   const fita=C.map(item).join("");$("tick").innerHTML=fita?`<div class="tr">${fita}${fita}</div>`:"";
   const grupo=(g,n)=>{const L=C.filter(c=>c.grupo===g);return L.length?`<p class="cotg">${n}</p>`+L.map(c=>`<div class="cot"><span><b>${esc(c.nome)}</b><small>${esc(c.id)} · ${esc(c.hora||"")}</small></span>${spark(c.serie)}<span class="v">${esc(c.un==="pts"?"":c.un+" ")}${esc(fmtV(c))}</span><span class="d ${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</span></div>`).join(""):""};
   const M=C.filter(c=>c.grupo==="moedas");
-  const moe=M.length?`<p class="cotg">Moedas e cripto</p><div class="moe">${M.map(c=>`<div title="${esc(c.id)} · ${esc(c.hora||"")}"><small>${esc(c.nome)}</small><b>${esc(c.un+" ")}${esc(fmtV(c))}</b><em class="${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</em>${spark(c.serie)}</div>`).join("")}</div>`:"";
+  const moe=M.length?`<p class="cotg">Moedas e cripto</p><div class="moe">${M.map(c=>`<div title="${esc(c.id)} · ${esc(c.hora||"")}"><small>${esc(c.nome)}${q(c.id==="BTCUSD"?"BTC":c.id)}</small><b>${esc(c.un+" ")}${esc(fmtV(c))}</b><em class="${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</em>${spark(c.serie)}</div>`).join("")}</div>`:"";
   $("mk-cot").innerHTML=(moe+grupo("bolsa","Bolsa"))||`<p class="sub">Sem cotações gravadas ainda.</p>`;
   $("mk-at").textContent=p.atualizado?`Atualizado em ${p.atualizado}`:"";
   const lista=()=>{const L=N.filter(n=>n.cat===painelAba);
@@ -495,6 +555,8 @@ async function painel(){
 const PAINEL=`<section class="blk" style="margin-top:0"><div class="mkh"><h2 class="sec" style="margin:0">Mercado e notícias</h2><small id="mk-at"></small></div>
 <div class="mk">
   <section class="p"><h3>Cotações</h3><div id="mk-cot"><p class="sub">Carregando…</p></div>
+    <p class="leg"><span>${dica("Variação","▲▼ variação do dia")}</span><span>${dica("Linha do mês","linha: últimos 30 dias")}</span><span>${dica("ON")} · ${dica("PN")}: tipos de ação</span><span>${dica("pts")}: pontos do índice</span></p>
+    ${glossario(["Variação","Linha do mês","USD","EUR","GBP","CNY","BTC","Ibovespa","S&P 500","Código","ON","PN","pts"])}
     <p class="aviso">Fontes: AwesomeAPI ou Yahoo Finance (câmbio e bitcoin; dólar, euro, libra e yuan em reais) e Yahoo Finance (bolsa, fechamento do último pregão). Valores informativos, com atraso; não são recomendação de investimento.</p></section>
   <section class="p"><div class="nt" role="tablist" id="mk-tabs">${NCAT.map(([c,n])=>`<button type="button" role="tab" data-c="${c}" aria-selected="${c===painelAba}">${n}</button>`).join("")}</div>
     <ul class="nl" id="mk-not"></ul>
@@ -604,7 +666,8 @@ function calc(p,ii){
 const C=["desc","inco","valor","moeda","cambio","frete","seguro","fint","capatazia","modal","adicoes","qtd","ii","iiex","ipi","pis","cofins","icms","afrmm","desp","pos","regime","cicms","cipi","cpc"];
 const D={desc:"Ponte rolante univiga 10 t",inco:"FOB",valor:100000,moeda:"US$",cambio:5.40,frete:8000,seguro:500,fint:0,capatazia:3000,modal:"maritimo",adicoes:3,qtd:1,ii:20,iiex:0,ipi:0,pis:2.10,cofins:9.65,icms:17,afrmm:8,desp:0,pos:12000,regime:"real-ind",cicms:true,cipi:true,cpc:true,ncm:"8426.11.00",trat:"auto"};
 const REG={"real-ind":["Lucro Real, indústria",1,1,1],"real-com":["Lucro Real, comércio",1,0,1],"pres-ind":["Presumido, indústria",1,1,0],"pres-com":["Presumido, comércio",1,0,0],"imob":["Ativo imobilizado (sem crédito imediato)",0,0,0]};
-const inp=(id,n,step="any",t="number")=>`<label>${n}<input id="${id}" type="${t}" step="${step}"></label>`;
+const LBLQ={"Câmbio fiscal (R$)":"Câmbio fiscal","Capatazia (R$)":"Capatazia","Adições da DI/DUIMP":"Adição","II":"II","II com Ex-tarifário":"Ex-tarifário","IPI":"IPI","PIS-Importação":"PIS/COFINS-Importação","COFINS-Importação":"PIS/COFINS-Importação","ICMS do estado":"ICMS","AFRMM (frete marítimo)":"AFRMM","Despesas aduaneiras na base do ICMS (R$)":"ICMS"};
+const inp=(id,n,step="any",t="number")=>`<label><span>${n}${q(LBLQ[n])}</span><input id="${id}" type="${t}" step="${step}"></label>`;
 let BASE=null,carregando=null;
 /* cache da base de comex no navegador (IndexedDB), pela versão gravada no banco; falha em silêncio */
 const cacheDB=()=>new Promise((ok,er)=>{const r=indexedDB.open("bussola",1);r.onupgradeneeded=()=>r.result.createObjectStore("comex");r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)});
@@ -659,7 +722,7 @@ T.importacao=()=>`
 <p class="note" id="prog" style="margin:0 0 10px"></p>
 <section class="p" style="margin-bottom:16px"><h3>1. Mercadoria e classificação fiscal</h3>
   <div class="f">
-    <label>NCM: código ou descrição<input id="nq" type="search" placeholder="Ex.: 8426.11 ou ponte rolante" autocomplete="off"></label>
+    <label><span>NCM: código ou descrição${q("NCM")}</span><input id="nq" type="search" placeholder="Ex.: 8426.11 ou ponte rolante" autocomplete="off"></label>
     ${inp("desc","Descrição da mercadoria","any","text")}
   </div>
   <div id="nres" class="nres"></div>
@@ -668,7 +731,7 @@ T.importacao=()=>`
 <div class="grid">
 <section class="p"><h3>2. Operação</h3><form id="fc">
   <div class="f">
-    <label>Incoterm<select id="inco">${Object.keys(INCO).map(k=>`<option>${k}</option>`).join("")}</select></label>
+    <label><span>Incoterm${q("Incoterm")}</span><select id="inco">${Object.keys(INCO).map(k=>`<option>${k}</option>`).join("")}</select></label>
     ${inp("valor","Valor da fatura")}${inp("moeda","Moeda","any","text")}${inp("cambio","Câmbio fiscal (R$)")}
     ${inp("frete","Frete internacional")}${inp("seguro","Seguro internacional")}${inp("fint","Frete interno na origem (EXW)")}${inp("capatazia","Capatazia (R$)")}
     <label>Modal<select id="modal"><option value="maritimo">Marítimo</option><option value="aereo">Aéreo</option><option value="rodoviario">Rodoviário</option></select></label>
@@ -680,13 +743,13 @@ T.importacao=()=>`
   </div></fieldset>
   <fieldset><legend>Despesas e regime do importador</legend><div class="f">
     ${inp("desp","Despesas aduaneiras na base do ICMS (R$)")}${inp("pos","Despesas depois do desembaraço (R$)")}
-    <label>Regime<select id="regime">${Object.entries(REG).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select></label>
+    <label><span>Regime${q("Lucro Real / Presumido")}</span><select id="regime">${Object.entries(REG).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select></label>
   </div>
   <div class="chk"><label><input id="cicms" type="checkbox">Credita ICMS</label><label><input id="cipi" type="checkbox">Credita IPI</label><label><input id="cpc" type="checkbox">Credita PIS/COFINS</label></div></fieldset>
   <div class="tools" style="margin:14px 0 0"><button type="button" id="reset">Voltar ao exemplo</button></div>
 </form></section>
 <section class="p" aria-live="polite"><h3>3. Custo líquido no estoque</h3>
-  <p class="big" id="r-custo"></p><p class="sub" id="r-sub"></p><div class="kpi" id="r-kpi"></div><div class="bars" id="r-bars"></div>
+  <p class="sub" style="margin:0">${dica("Custo líquido","Custo líquido")} = ${dica("Desembolso","desembolso")} − ${dica("Crédito","créditos")}</p><p class="big" id="r-custo"></p><p class="sub" id="r-sub"></p><div class="kpi" id="r-kpi"></div><div class="bars" id="r-bars"></div>
   <div id="r-ex" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"></div>
 </section></div>
 <section class="p" style="margin-top:16px"><h3>Memória de cálculo</h3>
@@ -699,6 +762,8 @@ T.importacao=()=>`
   <div class="tools"><label class="up"><input id="exup" type="file" accept=".csv,.xlsx,.xls">Carregar planilha de Ex</label><button type="button" id="exlimpa">Limpar lista</button></div>
   <p class="note" id="exmsg"></p>
 </section>
+<section class="p" style="margin-top:16px"><h3>Glossário da importação</h3><p class="sub" style="margin:0">Siglas e termos usados nesta calculadora. Passe o mouse ou toque no <b>?</b> ao lado de cada campo para ver o significado ali mesmo.</p>
+${glossario(["NCM","TEC","Anexo II","II","IPI","PIS/COFINS-Importação","ICMS","AFRMM","Taxa do Siscomex","Valor aduaneiro","Capatazia","Incoterm","Câmbio fiscal","Ex-tarifário","BK/BIT","Adição","DI/DUIMP","Desembolso","Crédito","Custo líquido","Fator de nacionalização","Lucro Real / Presumido"]).replace("<details ","<details open ")}</section>
 <p class="note" id="fontes"></p>`;
 T.importacao.on=async()=>{
   let st=Object.assign({},D,store.get("imp")||{});
@@ -710,7 +775,7 @@ T.importacao.on=async()=>{
     if(p.icms>=100||p.cambio<=0){$("r-custo").textContent="—";$("r-sub").textContent="Confira câmbio e ICMS.";return}
     const r=calc(p,p.ii);$("r-custo").textContent=brl(r.custo);
     $("r-sub").textContent=`Desembolso ${brl(r.des)} menos ${brl(r.cr)} de créditos. Fator de nacionalização ${num(r.custo/r.fat,4)} sobre a fatura em reais.`;
-    $("r-kpi").innerHTML=[["Valor aduaneiro",r.va],["Tributos e taxas",r.vii+r.vipi+r.vpis+r.vcof+r.vaf+r.vs+r.vicms],["Custo por unidade",p.qtd>0?r.custo/p.qtd:r.custo]].map(([n,v])=>`<div><span>${n}</span><b>${brl(v)}</b></div>`).join("");
+    $("r-kpi").innerHTML=[[dica("Valor aduaneiro"),r.va],["Tributos e taxas",r.vii+r.vipi+r.vpis+r.vcof+r.vaf+r.vs+r.vicms],["Custo por unidade",p.qtd>0?r.custo/p.qtd:r.custo]].map(([n,v])=>`<div><span>${n}</span><b>${brl(v)}</b></div>`).join("");
     const L=[["Fatura",r.fat],["Frete e seguro no VA",r.va-r.fat-p.capatazia],["Capatazia",p.capatazia],["II",r.vii],["IPI",r.vipi],["PIS/COFINS-Imp.",r.vpis+r.vcof],["AFRMM",r.vaf],["Taxa do Siscomex",r.vs],["ICMS",r.vicms],["Despesas",p.desp+p.pos],["(−) Créditos",-r.cr]];
     const mx=Math.max(...L.map(x=>Math.abs(x[1])),1);
     $("r-bars").innerHTML=L.map(([n,v])=>`<div class="row"><span>${n}</span><i class="${v<0?"t":""}" style="width:${Math.max(.5,Math.abs(v)/mx*100)}%"></i><em>${brl(v)}</em></div>`).join("");
@@ -737,6 +802,7 @@ T.importacao.on=async()=>{
       analise:`Tributos e taxas somam ${brl(trib)}, ${pct(trib)} do desembolso. Fora a mercadoria, o maior item é ${maior?maior[0]+" ("+brl(maior[1])+", "+pct(maior[1])+")":"—"}. O ICMS é calculado por dentro, sobre ${brl(r.base)}, à alíquota de ${num(p.icms)}%.\n\nOs créditos de ${brl(r.cr)} reduzem o custo do estoque, mas não o caixa da importação: o desembolso de ${brl(r.des)} sai antes e os créditos voltam pela apuração dos meses seguintes.`+(ex?`\n\nCom Ex-tarifário, o II cai de ${num(p.ii)}% para ${num(p.iiex)}%: economia de ${brl(r.custo-ex.custo)} no custo e de ${brl(r.des-ex.des)} no desembolso.`:""),
       graficos:[{tipo:"barras",titulo:"Composição do desembolso",unidade:"R$",rotulos:comp.map(x=>x[0]),series:[{nome:"Valor",valores:comp.map(x=>Math.round(x[1]*100)/100)}]}].concat(ex?[{tipo:"colunas",titulo:"Custo líquido: sem e com Ex-tarifário",unidade:"R$",rotulos:["Sem Ex-tarifário","Com Ex-tarifário"],series:[{nome:"Custo líquido",valores:[Math.round(r.custo),Math.round(ex.custo)]}]}]:[]),
       tabela:{titulo:"Memória de cálculo",colunas:["Item","Base","Alíquota","Valor","Fundamento"],linhas:(st.mem||[]).map(m=>[m[0],String(m[1]),m[2]===""?"":num(+m[2])+"%",m[3]===""?"":brl(+m[3]),m[4]])},
+      glossario:["Valor aduaneiro","II","IPI","PIS/COFINS-Importação","ICMS","AFRMM","Taxa do Siscomex","Capatazia","Crédito","Custo líquido","Fator de nacionalização","Ex-tarifário","DI/DUIMP"].map(t=>({termo:t,significado:GLOSS[t]})),
       verificar:["Câmbio fiscal e alíquotas na data do registro da DI/DUIMP","ICMS e benefícios do estado de destino","Enquadramento do bem no Ex-tarifário, se usado"],
       fontes:[{nome:"TEC e TIPI (Gecex/Receita Federal), Lei 10.865/2004 (PIS/COFINS-Importação), Lei 10.893/2004 (AFRMM), Portaria ME 4.131/2021 (taxa do Siscomex)"}]}};
   const metaImp={tipo:"Ferramenta de importação",especialista:"Marina · Tributos e comércio exterior",pedido:""};
@@ -800,9 +866,9 @@ T.importacao.on=async()=>{
     catch(err){$("exmsg").textContent="Não deu para ler a planilha: confira se há uma coluna NCM."}});
 };
 T.cubagem=()=>`<div class="grid"><section class="p"><h3>Peso taxável do frete</h3><form id="fk"><div class="f">
-  <label>Modal<select id="kmodal"><option value="aereo">Aéreo (1:6000)</option><option value="maritimo">Marítimo LCL (W/M)</option><option value="rodoviario">Rodoviário (300 kg/m³)</option></select></label>
+  <label><span>Modal${q("W/M")}</span><select id="kmodal"><option value="aereo">Aéreo (1:6000)</option><option value="maritimo">Marítimo LCL (W/M)</option><option value="rodoviario">Rodoviário (300 kg/m³)</option></select></label>
   ${inp("kpeso","Peso bruto (kg)")}${inp("km3","Volume (m³)")}${inp("ktar","Tarifa (por kg ou por t/m³)")}</div></form></section>
-<section class="p" aria-live="polite"><h3>Resultado</h3><p class="big" id="k-out"></p><p class="sub" id="k-sub"></p></section></div>`;
+<section class="p" aria-live="polite"><h3>Resultado</h3><p class="big" id="k-out"></p><p class="sub" id="k-sub"></p>${glossario(["Peso cubado","W/M"])}</section></div>`;
 T.cubagem.on=()=>{
   const k=Object.assign({m:"aereo",peso:450,m3:4.2,tar:3.8},store.get("marina-cub")||{});
   $("kmodal").value=k.m;$("kpeso").value=k.peso;$("km3").value=k.m3;$("ktar").value=k.tar;
