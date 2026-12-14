@@ -19,7 +19,10 @@ const FEEDS: [string, string, string][] = [
 ];
 const REFORMA = /reforma tribut|\bCBS\b|\bIBS\b|imposto seletivo|split payment|LC 214|lei complementar 214|comit[eê] gestor|PLP 108|cashback/i;
 const JURIDICO = /\bSTF\b|\bSTJ\b|\bTST\b|\bCARF\b|lei |decreto|medida provis|portaria|instru[cç][aã]o normativa|julgamento|tese|tema \d+|tribunal|san[cç][aã]o|trabalhist|LGPD|CVM/i;
-const MOEDAS_YAHOO: [string, string, string][] = [["USDBRL=X", "Dólar comercial", "USD"], ["EURBRL=X", "Euro", "EUR"]];
+// ordem de exibição no painel: [nome, id, unidade]
+const MOEDAS: Record<string, [string, string, string]> = { USDBRL: ["Dólar comercial", "USD", "R$"], EURBRL: ["Euro", "EUR", "R$"],
+  GBPBRL: ["Libra esterlina", "GBP", "R$"], CNYBRL: ["Yuan chinês", "CNY", "R$"], BTCBRL: ["Bitcoin em reais", "BTC", "R$"], BTCUSD: ["Bitcoin em dólar", "BTCUSD", "US$"] };
+const MOEDAS_YAHOO: [string, string, string][] = [["USDBRL=X", "Dólar comercial", "USD"], ["EURBRL=X", "Euro", "EUR"], ["GBPBRL=X", "Libra esterlina", "GBP"], ["CNYBRL=X", "Yuan chinês", "CNY"]];
 const INTERVALO_MIN = 10; // chamadas mais próximas que isso não refazem a coleta
 
 const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", ...o }).format(d);
@@ -35,10 +38,9 @@ async function get(url: string): Promise<string> {
 }
 
 async function cambio() {
-  const j = JSON.parse(await get("https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL"));
-  const nomes: Record<string, [string, string]> = { USDBRL: ["Dólar comercial", "USD"], EURBRL: ["Euro", "EUR"], BTCBRL: ["Bitcoin", "BTC"] };
-  return Object.entries(nomes).filter(([k]) => j[k]).map(([k, [n, s]]) => ({ id: s, nome: n, grupo: "moedas", valor: +j[k].bid, var: +j[k].pctChange,
-    un: "R$", hora: hora(new Date(+j[k].timestamp * 1000)) }));
+  const j = JSON.parse(await get("https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,GBP-BRL,CNY-BRL,BTC-BRL,BTC-USD"));
+  return Object.entries(MOEDAS).filter(([k]) => j[k]).map(([k, [n, s, un]]) => ({ id: s, nome: n, grupo: "moedas", valor: +j[k].bid, var: +j[k].pctChange,
+    un, hora: hora(new Date(+j[k].timestamp * 1000)) }));
 }
 
 async function acao(sim: string, nome: string, un: string) {
@@ -101,13 +103,14 @@ Deno.serve(async () => {
   try { cot.push(...await cambio()); } catch (e) {
     falhas.push("câmbio: " + e);
     // a AwesomeAPI limita chamadas vindas de servidores na nuvem: cai para o Yahoo Finance
-    const alt = await Promise.allSettled(MOEDAS_YAHOO.map(([sim, n, id]) => acao(sim, n, "R$").then((c) => ({ ...c, id, grupo: "moedas", serie: undefined }))));
+    const alt = await Promise.allSettled(MOEDAS_YAHOO.map(([sim, n, id]) => acao(sim, n, "R$").then((c) => ({ ...c, id, grupo: "moedas" }))));
     alt.forEach((r, i) => r.status === "fulfilled" ? cot.push(r.value) : falhas.push(`${MOEDAS_YAHOO[i][0]}: ${r.reason}`));
-    // bitcoin em reais = BTC-USD x dólar (o Yahoo não tem BTC-BRL)
+    // bitcoin: em dólar direto do Yahoo; em reais = BTC-USD x dólar (o Yahoo não tem BTC-BRL)
     const usd = alt[0].status === "fulfilled" ? alt[0].value : null;
-    if (usd) try {
-      const b = await acao("BTC-USD", "Bitcoin", "R$");
-      cot.push({ ...b, id: "BTC", grupo: "moedas", serie: undefined, valor: Math.round(b.valor * usd.valor), var: (1 + b.var / 100) * (1 + usd.var / 100) * 100 - 100 });
+    try {
+      const b = await acao("BTC-USD", "Bitcoin em dólar", "US$");
+      if (usd) cot.push({ ...b, id: "BTC", nome: "Bitcoin em reais", un: "R$", grupo: "moedas", serie: undefined, valor: Math.round(b.valor * usd.valor), var: (1 + b.var / 100) * (1 + usd.var / 100) * 100 - 100 });
+      cot.push({ ...b, id: "BTCUSD", grupo: "moedas", valor: Math.round(b.valor) });
     } catch (e) { falhas.push("BTC-USD: " + e); }
   }
   const acoes = await Promise.allSettled(ACOES.map((a) => acao(...a)));

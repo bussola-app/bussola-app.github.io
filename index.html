@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bússola</title>
-<meta name="claude:search" content="Bússola: aplicativo de uma equipe de especialistas com painel de cotações (dólar, euro, bitcoin, bolsa) e manchetes de reforma tributária, jurídico e mercado: a recepção pergunta o que a pessoa busca, entende o pedido e abre o módulo certo, com o especialista certo. Módulos de ferramentas e calculadoras, legislação, desenho de processo, documentos, consultoria e diretório da equipe. Parece um portal de atendimento corporativo com busca no centro.">
+<meta name="claude:search" content="Bússola: aplicativo de uma equipe de especialistas com painel de cotações (dólar, euro, libra, yuan, bitcoin em reais e em dólar, bolsa) e manchetes de reforma tributária, jurídico e mercado: a recepção pergunta o que a pessoa busca, entende o pedido e abre o módulo certo, com o especialista certo. Módulos de ferramentas e calculadoras, legislação, desenho de processo, documentos, consultoria e diretório da equipe. As respostas saem como relatório legível, com resumo, análise e gráficos, e podem ser baixadas em Word e PDF. Parece um portal de atendimento corporativo com busca no centro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -209,7 +209,7 @@ table.mem{width:100%;border-collapse:collapse;font-size:13.5px}
 .tick b{font-weight:600;color:#fff;margin:0 6px}
 @keyframes corre{to{transform:translateX(-50%)}}
 .alta{color:#5fd38d}.baixa{color:#ff8a8a}.neutro{color:var(--mut)}
-.mk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px;align-items:start}
+.mk{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:900px){.mk{grid-template-columns:minmax(0,1fr)}}
 .mkh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:14px}
 .mkh small{color:var(--mut);font-size:12.5px}
@@ -234,6 +234,52 @@ table.mem{width:100%;border-collapse:collapse;font-size:13.5px}
 .nl small{display:block;color:var(--mut);font-size:12.5px;margin-bottom:3px}
 .nl small i{font-style:normal;color:var(--hot);font-weight:600}
 .aviso{font-size:12px;color:var(--mut);margin:12px 0 0}
+/* relatório: papel branco, legível na tela e igual ao Word/PDF */
+.rel{background:#fff;color:#191919;border-radius:8px;padding:clamp(20px,3.5vw,40px);max-width:900px;font:16px/1.62 var(--t);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.rel header{background:none;color:inherit;padding:0 0 14px;border-bottom:3px solid var(--hot);margin-bottom:18px}
+.rel-k{margin:0 0 6px;font:500 13px var(--t);color:#666}
+.rel h2{font:700 clamp(24px,3vw,32px)/1.12 var(--h);color:#143d59;letter-spacing:-.015em}
+.rel-p{margin:10px 0 0;color:#444;font-size:14.5px}
+.rel section{margin-top:20px}
+.rel h3{font:600 17px var(--h);color:#143d59;margin:0 0 8px}
+.rel p{margin:0 0 10px;max-width:72ch}
+.rel ul,.rel ol{margin:0 0 10px;padding-left:22px}.rel li{margin:3px 0}
+.rel a{color:#1a5fb4}
+.rel-r{background:#fff6dd;border-left:4px solid var(--hot);border-radius:4px;padding:14px 18px}
+.rel-r p:last-child{margin-bottom:0}
+.rel-d{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:16px}
+.rel-d div{background:#f1f4f7;border-radius:6px;padding:12px 14px}
+.rel-d span{display:block;font-size:12.5px;color:#666}
+.rel-d b{display:block;font:700 21px/1.2 var(--h);color:#143d59;margin-top:2px}
+.rel-g{margin:22px 0 0}.rel-g figcaption{font:600 14.5px var(--t);color:#333;margin-bottom:6px}.rel-g small{color:#666;font-weight:400}
+.rel-svg{width:100%;min-height:60px}.rel-svg svg{display:block;max-width:100%;height:auto}
+.rel details{margin-top:4px;font-size:13.5px}.rel summary{cursor:pointer;color:#1a5fb4;min-height:32px;display:flex;align-items:center}
+.rel-t{overflow-x:auto;margin:6px 0 4px}
+.rel table{border-collapse:collapse;width:100%;font-size:14px}
+.rel th{background:#143d59;color:#fff;text-align:left;font-weight:600;padding:8px 10px}
+.rel td{border-bottom:1px solid #e3e3e3;padding:7px 10px;vertical-align:top}
+.rel tbody tr:nth-child(even) td{background:#f7f9fb}
+.rel-f li{font-size:14px}
+.rel-n{margin:22px 0 0!important;padding-top:12px;border-top:1px solid #e3e3e3;font-size:12.5px;color:#666}
+.relbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+.relbar button{min-height:44px}
+.relbar small{color:var(--mut);font-size:13px}
+.espera{display:flex;align-items:center;gap:12px;color:var(--mut)}
+.espera i{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--hot);border-radius:50%;animation:gira .9s linear infinite;flex:none}
+@keyframes gira{to{transform:rotate(360deg)}}
+.formato{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}.formato span{font-size:12.5px;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+/* moedas em cartões */
+.moe{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:8px;margin:4px 0 6px}
+.moe div{background:#103650;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.moe small{display:block;color:var(--mut);font-size:12px}
+.moe b{display:block;font:600 18px/1.25 var(--h);margin:2px 0;white-space:nowrap}
+.moe em{font:600 12.5px var(--t);font-style:normal}
+.moe svg{width:100%;height:22px;display:block;margin-top:4px}
+footer.rod{background:var(--band);border-top:3px solid var(--hot);padding:28px max(4vw,16px);color:#c6d4e1;font-size:14px}
+footer.rod .in{max-width:var(--w);margin:auto;display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;align-items:center}
+footer.rod b{font:700 16px var(--h);color:#fff}
+footer.rod nav{display:flex;flex-wrap:wrap;gap:6px 18px}footer.rod a{color:#fff;text-decoration:underline;text-decoration-color:rgba(244,180,26,.6);text-underline-offset:4px}
+@media(prefers-reduced-motion:reduce){.espera i{animation:none}}
 @media(prefers-reduced-motion:reduce){.tick .tr{animation:none}}
 @media(prefers-reduced-motion:reduce){.land h1 em,.chip-live i{animation:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -246,6 +292,10 @@ table.mem{width:100%;border-collapse:collapse;font-size:13.5px}
   <button id="inst" hidden>Instalar no computador</button>
 </div></header>
 <div id="view"></div>
+<footer class="rod"><div class="in"><span><b>Bússola</b> · especialistas em finanças, fiscal, comex, jurídico e operações</span>
+  <nav><a href="https://bussola-app.github.io/">App</a><a href="https://bussola-app.github.io/especialistas/">Versão com especialistas</a><a href="https://github.com/bussola-app/bussola-app.github.io">Código</a></nav>
+  <small>Informação de apoio. Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</small></div></footer>
+<script src="relatorio.js?v=2"></script>
 
 <script>
 {
@@ -337,13 +387,37 @@ const CTX={marina:"Use a skill comex-br: valor aduaneiro = FOB+frete+seguro+capa
 function persona(a){return `Você é ${a[1]}, especialista em ${a[2]} da equipe da Bússola. Atende gestores de empresas brasileiras (finanças, controladoria, fiscal, operações e jurídico). Responda em português do Brasil, curto e direto, no padrão brasileiro (CPC/IFRS e legislação vigente). Marque [VERIFICAR] o que depender de norma, alíquota ou data que possa ter mudado. Skills de referência: ${a[3].join(", ")}. ${CTX[a[0]]||""}`}
 async function pedir(prompt,out,btn,json){
   if(!sample){out.innerHTML=`As respostas dos especialistas ficam na versão com especialistas da Bússola: <a href="https://bussola-app.github.io/especialistas/" target="_blank" rel="noopener">abrir a versão com especialistas</a>.`;return null}
-  btn.disabled=true;out.textContent="Pensando…";
+  btn.disabled=true;const t0=Date.now();
+  const tk=()=>{out.innerHTML=`<span class="espera"><i></i>${json?"Montando o relatório: resumo, análise e gráficos":"Pensando"}… ${Math.round((Date.now()-t0)/1000)} s</span>`};tk();const iv=setInterval(tk,1000);
   try{
-    if(json){const v=await sample.json(prompt,{modelTier:"default"});out.textContent="";return v}
+    if(json){const v=await sample.json(prompt,{modelTier:"default"});clearInterval(iv);out.textContent="";return v}
     const r=await sample(prompt,{cache:false,onText:({text})=>{out.textContent=text}});out.textContent=r.text;return r.text;
-  }catch(e){out.textContent=e&&e.code==="rate_limited"?"Muitos pedidos seguidos; tente daqui a pouco.":e&&e.code==="not_granted"?"Sem permissão para usar o Claude neste app.":"Não foi possível responder agora.";return null}
-  finally{btn.disabled=false}
+  }catch(e){clearInterval(iv);out.textContent=e&&e.code==="rate_limited"?"Muitos pedidos seguidos; tente daqui a pouco.":e&&e.code==="not_granted"?"Sem permissão para usar o Claude neste app.":"Não foi possível responder agora.";return null}
+  finally{clearInterval(iv);btn.disabled=false}
 }
+/* formato fixo de toda resposta: relatório com resumo, destaques, análise, gráficos, seções, tabela e fontes */
+const FORMATO=`Responda só com JSON válido, sem Markdown (sem #, ** ou crases), neste formato:
+{"titulo":"título curto do relatório","resumo":"2 a 4 frases com a resposta direta à solicitação","destaques":[{"rotulo":"nome curto","valor":"número ou fato-chave"}],"analise":"análise em 2 a 4 parágrafos separados por \\n\\n","secoes":[{"titulo":"...","texto":"parágrafos separados por \\n\\n; listas com cada item numa linha começando por '- '"}],"tabela":{"titulo":"...","colunas":["..."],"linhas":[["..."]]},"graficos":[{"tipo":"barras|colunas|linha","titulo":"o que o gráfico mostra","unidade":"R$|%|dias|...","rotulos":["..."],"series":[{"nome":"...","valores":[0]}]}],"recomendacoes":["ação objetiva"],"verificar":["o que conferir na fonte"],"fontes":[{"nome":"norma ou fonte","url":"https://..."}]}
+Regras: destaques são até 4 números ou fatos-chave. Inclua 1 ou 2 gráficos sempre que houver números que se comparem (valores, alíquotas, prazos, custos, cenários, evolução no tempo); "barras" compara categorias, "colunas" compara poucos cenários, "linha" mostra evolução no tempo; valores são números puros. Se os números forem estimativas ou exemplo, diga isso na análise. Sem números para comparar, use "graficos":[]. Use "tabela":null quando não houver tabela útil. Só cite URL oficial que você tenha certeza de que existe.`;
+function mostrarRel(o,meta,extra){
+  $("res").innerHTML=`<div class="relbar"><button type="button" id="rw">Baixar em Word</button><button type="button" id="rp">Baixar em PDF</button><button type="button" class="g" id="rc">Copiar</button><small id="rmsg"></small></div>${Rel.html(o,meta)}${extra||""}`;
+  Rel.desenhar($("res"),o);ligarRel(o,meta,$("rw"),$("rp"),$("rmsg"));
+  copiar($("rc"),()=>Rel.texto(o,meta));
+}
+function ligarRel(o,meta,bw,bp,msg){
+  const ir=async(b,fmt)=>{const t=b.textContent;b.disabled=true;b.textContent="Gerando…";msg.textContent="";
+    try{const blob=fmt==="docx"?await Rel.docx(o,meta):await Rel.pdf(o,meta);await Rel.baixar(Rel.arquivo(o)+"."+fmt,blob);msg.textContent=fmt==="docx"?"Word gerado.":"PDF gerado."}
+    catch(e){msg.textContent=e&&e.code==="indisponivel"?"Baixar não está disponível aqui; use Copiar.":e&&/cancel|declin|denied/i.test(String(e.code||e.message))?"Download cancelado.":"Não deu para gerar o arquivo agora."}
+    finally{b.disabled=false;b.textContent=t}};
+  bw.onclick=()=>ir(bw,"docx");bp.onclick=()=>ir(bp,"pdf");
+}
+async function relatorioIA(a,q,tarefa,tipo){
+  $("res").innerHTML=`<div class="out" id="out"></div>`;
+  const v=await pedir(persona(a)+"\n\nTarefa: "+tarefa+"\n\n"+FORMATO+"\n\nSolicitação: "+q,$("out"),$("go"),true);
+  if(!v||typeof v!=="object"){if(v!==null)$("out").textContent="Não deu para montar o relatório; tente reformular.";return null}
+  return v;
+}
+const metaRel=(a,q,tipo)=>({tipo,especialista:a[1]+" · "+a[2].split(":")[0].split(",")[0],data:Rel.dataHoje(),pedido:q});
 function seletor(id,sel){return `<label>Especialista<select id="${id}">${AG.slice(0,23).map(a=>`<option value="${a[0]}"${a[0]===sel?" selected":""}>${a[1]} · ${esc(a[2].split(":")[0].split(",")[0])}</option>`).join("")}</select></label>`}
 function rotaMsg(){return pend.motivo?`<div class="route">A recepção encaminhou para <b>${esc(ag(pend.agente)[1])}</b>: ${esc(pend.motivo)}</div>`:""}
 function copiar(btn,getter){btn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(getter());btn.textContent="Copiado"}catch(e){btn.textContent="Selecione e copie"}setTimeout(()=>btn.textContent="Copiar",1800)})}
@@ -374,7 +448,7 @@ V.atendimento.on=()=>{
 };
 
 /* ---------- painel de mercado e notícias (dados no banco do app) ---------- */
-const fmtV=c=>c.id==="BTC"?c.valor.toLocaleString("pt-BR",{maximumFractionDigits:0}):c.un==="pts"?c.valor.toLocaleString("pt-BR",{maximumFractionDigits:0}):c.valor.toLocaleString("pt-BR",{minimumFractionDigits:c.grupo==="moedas"?4:2,maximumFractionDigits:c.grupo==="moedas"?4:2});
+const fmtV=c=>c.id==="BTC"||c.id==="BTCUSD"?c.valor.toLocaleString("pt-BR",{maximumFractionDigits:0}):c.un==="pts"?c.valor.toLocaleString("pt-BR",{maximumFractionDigits:0}):c.valor.toLocaleString("pt-BR",{minimumFractionDigits:c.grupo==="moedas"?4:2,maximumFractionDigits:c.grupo==="moedas"?4:2});
 const fmtD=v=>(v>0?"+":"")+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
 const cl=v=>v>0.005?"alta":v<-0.005?"baixa":"neutro";
 const seta=v=>v>0.005?"▲":v<-0.005?"▼":"■";
@@ -390,7 +464,9 @@ function pintarPainel(p){
   const item=c=>`<span>${esc(c.nome)}<b>${esc(c.un==="pts"?"":c.un+" ")}${esc(fmtV(c))}</b><em class="${cl(c.var)}" style="font-style:normal">${seta(c.var)} ${esc(fmtD(c.var))}</em></span>`;
   const fita=C.map(item).join("");$("tick").innerHTML=fita?`<div class="tr">${fita}${fita}</div>`:"";
   const grupo=(g,n)=>{const L=C.filter(c=>c.grupo===g);return L.length?`<p class="cotg">${n}</p>`+L.map(c=>`<div class="cot"><span><b>${esc(c.nome)}</b><small>${esc(c.id)} · ${esc(c.hora||"")}</small></span>${spark(c.serie)}<span class="v">${esc(c.un==="pts"?"":c.un+" ")}${esc(fmtV(c))}</span><span class="d ${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</span></div>`).join(""):""};
-  $("mk-cot").innerHTML=grupo("moedas","Moedas e cripto")+grupo("bolsa","Bolsa")||`<p class="sub">Sem cotações gravadas ainda.</p>`;
+  const M=C.filter(c=>c.grupo==="moedas");
+  const moe=M.length?`<p class="cotg">Moedas e cripto</p><div class="moe">${M.map(c=>`<div title="${esc(c.id)} · ${esc(c.hora||"")}"><small>${esc(c.nome)}</small><b>${esc(c.un+" ")}${esc(fmtV(c))}</b><em class="${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</em>${spark(c.serie)}</div>`).join("")}</div>`:"";
+  $("mk-cot").innerHTML=(moe+grupo("bolsa","Bolsa"))||`<p class="sub">Sem cotações gravadas ainda.</p>`;
   $("mk-at").textContent=p.atualizado?`Atualizado em ${p.atualizado}`:"";
   const lista=()=>{const L=N.filter(n=>n.cat===painelAba);
     $("mk-not").innerHTML=L.length?L.map(n=>`<li><small><i>${esc(n.fonte)}</i> · ${esc(quandoTxt(n.quando))}</small>${/^https:\/\//.test(n.link)?`<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.titulo)}</a>`:esc(n.titulo)}</li>`).join(""):`<li class="sub">Nenhuma manchete nesta seção agora.</li>`;
@@ -419,7 +495,7 @@ async function painel(){
 const PAINEL=`<section class="blk" style="margin-top:0"><div class="mkh"><h2 class="sec" style="margin:0">Mercado e notícias</h2><small id="mk-at"></small></div>
 <div class="mk">
   <section class="p"><h3>Cotações</h3><div id="mk-cot"><p class="sub">Carregando…</p></div>
-    <p class="aviso">Fontes: AwesomeAPI (câmbio e bitcoin) e Yahoo Finance (bolsa, fechamento do último pregão). Valores informativos, com atraso; não são recomendação de investimento.</p></section>
+    <p class="aviso">Fontes: AwesomeAPI ou Yahoo Finance (câmbio e bitcoin; dólar, euro, libra e yuan em reais) e Yahoo Finance (bolsa, fechamento do último pregão). Valores informativos, com atraso; não são recomendação de investimento.</p></section>
   <section class="p"><div class="nt" role="tablist" id="mk-tabs">${NCAT.map(([c,n])=>`<button type="button" role="tab" data-c="${c}" aria-selected="${c===painelAba}">${n}</button>`).join("")}</div>
     <ul class="nl" id="mk-not"></ul>
     <p class="aviso">Manchetes com link para o veículo de origem: Receita Federal, Agência Senado, Agência Câmara, Conjur, InfoMoney e Google Notícias.</p></section>
@@ -615,8 +691,8 @@ T.importacao=()=>`
 </section></div>
 <section class="p" style="margin-top:16px"><h3>Memória de cálculo</h3>
   <div class="scroll"><table class="mem" id="mem"></table></div>
-  <div class="tools" style="margin-top:12px"><button type="button" id="cpm">Copiar</button></div>
-  <p class="note">"Copiar" leva a tabela pronta para colar no Excel.</p>
+  <div class="relbar" style="margin:12px 0 0"><button type="button" id="irw">Relatório em Word</button><button type="button" id="irp">Relatório em PDF</button><button type="button" class="g" id="cpm">Copiar tabela</button><small id="irmsg"></small></div>
+  <p class="note">O relatório traz resumo, análise, gráfico da composição do custo e a memória de cálculo. "Copiar tabela" leva a memória pronta para colar no Excel.</p>
 </section>
 <section class="p" style="margin-top:16px"><h3>Ex-tarifários concedidos</h3>
   <p class="sub">A lista oficial de Ex-tarifários de BK e BIT vigentes fica no <a href="https://www.gov.br/mdic/pt-br/assuntos/sdic/ex-tarifario/estatisticas/ex-tarifarios-vigentes">painel do MDIC</a>. Carregue aqui uma planilha (CSV ou Excel) com as colunas NCM, Ex, Descrição, Alíquota, Ato, Início e Término: os Ex da NCM aparecem na classificação acima.</p>
@@ -648,8 +724,27 @@ T.importacao.on=async()=>{
       ["ICMS","Por dentro: "+brl(r.base),p.icms,r.vicms,"Lei Kandir e lei do estado"],["Despesas","Aduaneiras + pós-desembaraço","",p.desp+p.pos,""],
       ["Desembolso total","","",r.des,""],["(−) Créditos",REG[p.regime][0],"",-r.cr,""],["Custo líquido no estoque","","",r.custo,""],["Custo por unidade",num(p.qtd,0)+" un.","",p.qtd>0?r.custo/p.qtd:r.custo,""]];
     $("mem").innerHTML=`<thead><tr><th>Item</th><th>Base</th><th>Alíquota</th><th>Valor</th><th>Fundamento</th></tr></thead><tbody>${M.map(m=>`<tr><td>${esc(m[0])}</td><td>${esc(m[1])}</td><td>${m[2]===""?"":num(+m[2])+"%"}</td><td>${m[3]===""?"":brl(+m[3])}</td><td>${esc(m[4])}</td></tr>`).join("")}</tbody>`;
-    st.mem=M;
+    st.mem=M;st.ult={p,r};
   };
+  /* relatório da importação (funciona também fora do claude.ai, sem o especialista) */
+  const relImp=()=>{const{p,r}=st.ult,trib=r.vii+r.vipi+r.vpis+r.vcof+r.vaf+r.vs+r.vicms,uni=p.qtd>0?r.custo/p.qtd:r.custo;
+    const comp=[["Mercadoria (fatura)",r.fat],["Frete e seguro",r.va-r.fat-p.capatazia],["Capatazia",p.capatazia],["II",r.vii],["IPI",r.vipi],["PIS/COFINS-Importação",r.vpis+r.vcof],["AFRMM",r.vaf],["Taxa do Siscomex",r.vs],["ICMS",r.vicms],["Despesas",p.desp+p.pos]].filter(x=>Math.abs(x[1])>.005);
+    const maior=comp.slice(1).sort((a,b)=>b[1]-a[1])[0];const ex=p.iiex!==p.ii?calc(p,p.iiex):null;
+    const pct=v=>num(v/r.des*100,1)+"%";
+    return{titulo:"Custo de importação: "+(p.desc||"mercadoria")+(p.ncm?" (NCM "+p.ncm+")":""),
+      resumo:`O custo líquido no estoque é ${brl(r.custo)}${p.qtd>1?` (${brl(uni)} por unidade)`:""}. O desembolso total é ${brl(r.des)}, dos quais ${brl(r.cr)} voltam como créditos no regime ${REG[p.regime][0]}. O fator de nacionalização é ${num(r.custo/r.fat,4)} sobre a fatura em reais.`,
+      destaques:[{rotulo:"Custo líquido no estoque",valor:brl(r.custo)},{rotulo:"Desembolso total",valor:brl(r.des)},{rotulo:"Tributos e taxas",valor:brl(trib)},{rotulo:"Fator de nacionalização",valor:num(r.custo/r.fat,4)}],
+      analise:`Tributos e taxas somam ${brl(trib)}, ${pct(trib)} do desembolso. Fora a mercadoria, o maior item é ${maior?maior[0]+" ("+brl(maior[1])+", "+pct(maior[1])+")":"—"}. O ICMS é calculado por dentro, sobre ${brl(r.base)}, à alíquota de ${num(p.icms)}%.\n\nOs créditos de ${brl(r.cr)} reduzem o custo do estoque, mas não o caixa da importação: o desembolso de ${brl(r.des)} sai antes e os créditos voltam pela apuração dos meses seguintes.`+(ex?`\n\nCom Ex-tarifário, o II cai de ${num(p.ii)}% para ${num(p.iiex)}%: economia de ${brl(r.custo-ex.custo)} no custo e de ${brl(r.des-ex.des)} no desembolso.`:""),
+      graficos:[{tipo:"barras",titulo:"Composição do desembolso",unidade:"R$",rotulos:comp.map(x=>x[0]),series:[{nome:"Valor",valores:comp.map(x=>Math.round(x[1]*100)/100)}]}].concat(ex?[{tipo:"colunas",titulo:"Custo líquido: sem e com Ex-tarifário",unidade:"R$",rotulos:["Sem Ex-tarifário","Com Ex-tarifário"],series:[{nome:"Custo líquido",valores:[Math.round(r.custo),Math.round(ex.custo)]}]}]:[]),
+      tabela:{titulo:"Memória de cálculo",colunas:["Item","Base","Alíquota","Valor","Fundamento"],linhas:(st.mem||[]).map(m=>[m[0],String(m[1]),m[2]===""?"":num(+m[2])+"%",m[3]===""?"":brl(+m[3]),m[4]])},
+      verificar:["Câmbio fiscal e alíquotas na data do registro da DI/DUIMP","ICMS e benefícios do estado de destino","Enquadramento do bem no Ex-tarifário, se usado"],
+      fontes:[{nome:"TEC e TIPI (Gecex/Receita Federal), Lei 10.865/2004 (PIS/COFINS-Importação), Lei 10.893/2004 (AFRMM), Portaria ME 4.131/2021 (taxa do Siscomex)"}]}};
+  const metaImp={tipo:"Ferramenta de importação",especialista:"Marina · Tributos e comércio exterior",pedido:""};
+  const gerar=fmt=>async()=>{const b=fmt==="docx"?$("irw"):$("irp"),t=b.textContent;b.disabled=true;b.textContent="Gerando…";$("irmsg").textContent="";
+    try{const o=Rel.normalizar(relImp()),m=Object.assign({},metaImp,{data:Rel.dataHoje()});await Rel.baixar(Rel.arquivo(o)+"."+fmt,fmt==="docx"?await Rel.docx(o,m):await Rel.pdf(o,m));$("irmsg").textContent=fmt==="docx"?"Word gerado.":"PDF gerado."}
+    catch(e){$("irmsg").textContent=e&&e.code==="indisponivel"?"Baixar não está disponível aqui; use Copiar tabela.":"Não deu para gerar o arquivo agora."}
+    finally{b.disabled=false;b.textContent=t}};
+  $("irw").onclick=gerar("docx");$("irp").onclick=gerar("pdf");
   $("fc").addEventListener("input",go);$("fc").addEventListener("submit",e=>e.preventDefault());$("desc").addEventListener("input",go);
   $("regime").addEventListener("change",()=>{const g=REG[$("regime").value];$("cicms").checked=!!g[1];$("cipi").checked=!!g[2];$("cpc").checked=!!g[3];go()});
   $("reset").addEventListener("click",()=>{st=Object.assign({},D);put(st);escolher(st.ncm,true)});
@@ -728,35 +823,37 @@ function modTexto(id,titulo,desc,agPadrao,ph,montar,extra){
   V[id]=()=>`<main><div class="head"><h2>${titulo}</h2><p>${desc}</p></div>${rotaMsg()}
   <section class="p"><div class="f" style="margin-bottom:12px">${seletor("ag-"+id,pend.agente||agPadrao)}${extra||""}</div>
   <form class="ask" id="fq"><textarea id="q" rows="2" placeholder="${esc(ph)}" aria-label="Pedido"></textarea><button id="go">Pedir</button></form>
-  <div class="who" id="who"></div><div id="res"><div class="out" id="out">A resposta aparece aqui.</div></div>
-  <div class="tools" style="margin-top:12px"><button type="button" id="cp">Copiar</button></div>
-  <p class="note">Resposta gerada pelo especialista com o Claude. Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</p></section></main>`;
+  <div class="formato"><span>Resumo</span><span>Análise</span><span>Gráficos</span><span>Word</span><span>PDF</span></div>
+  <div class="who" id="who"></div></section>
+  <div id="res" style="margin-top:16px"><div class="out" id="out">O relatório aparece aqui: resumo da solicitação, análise, gráficos quando houver números, e botões para baixar em Word e PDF.</div></div>
+  <p class="note">Resposta gerada pelo especialista com o Claude. Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</p></main>`;
   V[id].on=()=>{
     const who=()=>{const a=ag($("ag-"+id).value);$("who").innerHTML=`<span class="av">${esc(a[1][0])}</span><span><b style="color:var(--ink)">${esc(a[1])}</b> · ${esc(a[2])}</span>`};
     $("ag-"+id).addEventListener("change",who);who();
     if(pend.q){$("q").value=pend.q}
     $("q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("fq").requestSubmit()}});
-    copiar($("cp"),()=>$("res").innerText);
     $("fq").addEventListener("submit",async e=>{e.preventDefault();const q=$("q").value.trim();if(!q)return;
       const a=ag($("ag-"+id).value);await montar(a,q);});
     const auto=!!pend.q;Object.assign(pend,{q:"",agente:null,motivo:""});
     if(auto&&sample)$("fq").requestSubmit();
   };
 }
-modTexto("consulta","Consultoria","Pergunta direta ao especialista da área.","maestro","Escreva a pergunta",
-  async(a,q)=>{$("res").innerHTML=`<div class="out" id="out"></div>`;await pedir(persona(a)+"\n\nPergunta: "+q,$("out"),$("go"))});
+modTexto("consulta","Consultoria","Pergunta direta ao especialista da área, com resposta em relatório.","maestro","Escreva a pergunta",
+  async(a,q)=>{const v=await relatorioIA(a,q,"responda à pergunta como parecer técnico do especialista, com números e exemplos quando couber.","Consultoria");if(v)mostrarRel(Rel.normalizar(v),metaRel(a,q,"Consultoria"))});
 modTexto("legislacao","Legislação","O dispositivo, o que ele diz na prática e o link da fonte oficial.","sofia","Ex.: o que a lei diz sobre o Reporto?",
-  async(a,q)=>{$("res").innerHTML=`<div class="out" id="out"></div>`;await pedir(persona(a)+`\n\nTarefa: responda com base na legislação brasileira. Formato: 1) Norma e dispositivo (lei, artigo, parágrafo); 2) O que diz, em linguagem simples; 3) Aplicação prática para uma empresa brasileira; 4) Link da fonte oficial (planalto.gov.br, gov.br ou normas.receita.fazenda.gov.br); 5) Itens [VERIFICAR] (alterações recentes, prazos). Não invente número de artigo: se não tiver certeza, diga.\n\nPedido: `+q,$("out"),$("go"))});
+  async(a,q)=>{const v=await relatorioIA(a,q,"responda com base na legislação brasileira. Nas seções: 'Norma e dispositivo' (lei, artigo, parágrafo), 'O que diz, em linguagem simples' e 'Aplicação prática para a empresa'. Nas fontes, o link oficial (planalto.gov.br, gov.br ou normas.receita.fazenda.gov.br). Em 'verificar', alterações recentes e prazos. Gráfico só se houver alíquotas, prazos ou valores para comparar. Não invente número de artigo: se não tiver certeza, diga.","Legislação");if(v)mostrarRel(Rel.normalizar(v),metaRel(a,q,"Legislação"))});
 modTexto("documentos","Documentos","Rascunho pronto para revisar e copiar.","eduardo","Ex.: minuta de contrato de prestação de serviços de montagem",
-  async(a,q)=>{$("res").innerHTML=`<div class="out" id="out"></div>`;await pedir(persona(a)+`\n\nTarefa: redija o documento pedido, completo e pronto para revisão, no padrão brasileiro, com campos a preencher entre colchetes. Ao final, liste em até 5 linhas os pontos de atenção.\n\nPedido: `+q,$("out"),$("go"))},
+  async(a,q)=>{const tipo=$("tipo").value;const v=await relatorioIA(a,q,`redija o documento pedido (${tipo}), completo e pronto para revisão, no padrão brasileiro, com campos a preencher entre colchetes. O resumo diz o que o documento cobre; a análise traz os pontos de atenção e riscos; cada cláusula ou parte do documento é uma seção, na ordem, com o texto integral. Gráficos só se houver valores ou prazos para comparar.`,tipo);if(v)mostrarRel(Rel.normalizar(v),metaRel(a,q,tipo))},
   `<label>Tipo<select id="tipo"><option>Contrato</option><option>Política interna</option><option>Parecer</option><option>E-mail</option><option>Procedimento (POP)</option></select></label>`);
 modTexto("processos","Desenho de processo","Raias, etapas, sistemas e controles, prontos para o BPMN.","andre","Ex.: processo de medição de obra até o faturamento",
-  async(a,q)=>{const v=await pedir(persona(a)+`\n\nTarefa: desenhe o processo pedido (AS-IS típico de uma empresa brasileira de médio porte). Responda só com JSON: {"titulo":"...","raias":["área 1","área 2"],"etapas":[{"raia":"área 1","acao":"verbo + objeto","sistema":"ERP/planilha/...","controle":"controle interno ou vazio","risco":"risco ou vazio"}],"melhorias":["..."]}. Entre 6 e 14 etapas, em ordem.\n\nPedido: `+q,$("out"),$("go"),true);
-    if(!v||!Array.isArray(v.etapas)){if(v!==null)$("out").textContent="Não deu para montar o desenho; tente reformular.";return}
-    const raias=(v.raias&&v.raias.length?v.raias:[...new Set(v.etapas.map(s=>s.raia))]);
-    $("res").innerHTML=`<h3>${esc(v.titulo||"Processo")}</h3><div class="lanes">${raias.map(r=>`<div class="lane"><b>${esc(r)}</b><div class="steps">${v.etapas.map((s,i)=>s.raia===r?`<div class="step${s.controle?" c":""}"><small>Etapa ${i+1}${s.sistema?" · "+esc(s.sistema):""}</small>${esc(s.acao)}${s.controle?`<small>Controle: ${esc(s.controle)}</small>`:""}${s.risco?`<small>Risco: ${esc(s.risco)}</small>`:""}</div>`:"").join("")}</div></div>`).join("")}</div>
-    ${v.melhorias&&v.melhorias.length?`<h3 style="margin-top:16px;font-size:17px">Melhorias</h3><ul>${v.melhorias.map(m=>`<li>${esc(m)}</li>`).join("")}</ul>`:""}
-    <p class="note">Etapas com borda rosa têm controle interno. Use a lista para desenhar no BPMN.</p>`});
+  async(a,q)=>{const v=await relatorioIA(a,q,`desenhe o processo pedido (AS-IS típico de uma empresa brasileira de médio porte). Além do formato acima, inclua no JSON "raias":["área 1","área 2"] e "etapas":[{"raia":"área 1","acao":"verbo + objeto","sistema":"ERP/planilha/...","controle":"controle interno ou vazio","risco":"risco ou vazio"}], entre 6 e 14 etapas em ordem. A análise aponta gargalos e riscos; as recomendações são as melhorias; um gráfico de barras mostra o número de etapas por área.`,"Desenho de processo");
+    if(!v)return;
+    const E=Array.isArray(v.etapas)?v.etapas.filter(x=>x&&x.acao):[];
+    if(E.length&&!(v.tabela&&v.tabela.linhas))v.tabela={titulo:"Etapas do processo",colunas:["#","Área","Ação","Sistema","Controle","Risco"],linhas:E.map((x,i)=>[String(i+1),x.raia||"",x.acao||"",x.sistema||"",x.controle||"",x.risco||""])};
+    if(!(v.recomendacoes||[]).length&&Array.isArray(v.melhorias))v.recomendacoes=v.melhorias;
+    const raias=Array.isArray(v.raias)&&v.raias.length?v.raias:[...new Set(E.map(x=>x.raia))];
+    const lanes=E.length?`<section class="p" style="margin-top:16px"><h3>Raias do processo</h3><div class="lanes">${raias.map(r=>`<div class="lane"><b>${esc(r)}</b><div class="steps">${E.map((x,i)=>x.raia===r?`<div class="step${x.controle?" c":""}"><small>Etapa ${i+1}${x.sistema?" · "+esc(x.sistema):""}</small>${esc(x.acao)}${x.controle?`<small>Controle: ${esc(x.controle)}</small>`:""}${x.risco?`<small>Risco: ${esc(x.risco)}</small>`:""}</div>`:"").join("")}</div></div>`).join("")}</div><p class="note">Etapas com borda amarela têm controle interno. Use a lista para desenhar no BPMN.</p></section>`:"";
+    mostrarRel(Rel.normalizar(v),metaRel(a,q,"Desenho de processo"),lanes)});
 
 function mostrar(){
   const[id,arg]=(location.hash||"#inicio").slice(1).split("/"),v=V[id]?id:"inicio";

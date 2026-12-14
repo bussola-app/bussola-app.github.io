@@ -53,14 +53,15 @@ def get(url: str, t: int = 20) -> bytes:
 
 
 def cambio() -> list[dict]:
-    j = json.loads(get("https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL"))
-    nomes = {"USDBRL": ("Dólar comercial", "USD"), "EURBRL": ("Euro", "EUR"), "BTCBRL": ("Bitcoin", "BTC")}
+    j = json.loads(get("https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,GBP-BRL,CNY-BRL,BTC-BRL,BTC-USD"))
+    nomes = {"USDBRL": ("Dólar comercial", "USD", "R$"), "EURBRL": ("Euro", "EUR", "R$"), "GBPBRL": ("Libra esterlina", "GBP", "R$"),
+             "CNYBRL": ("Yuan chinês", "CNY", "R$"), "BTCBRL": ("Bitcoin em reais", "BTC", "R$"), "BTCUSD": ("Bitcoin em dólar", "BTCUSD", "US$")}
     out = []
-    for k, (n, s) in nomes.items():
+    for k, (n, s, un) in nomes.items():
         v = j.get(k)
         if v:
             out.append({"id": s, "nome": n, "grupo": "moedas", "valor": float(v["bid"]), "var": float(v["pctChange"]),
-                        "un": "R$", "hora": dt.datetime.fromtimestamp(int(v["timestamp"])).strftime("%d/%m %H:%M")})
+                        "un": un, "hora": dt.datetime.fromtimestamp(int(v["timestamp"])).strftime("%d/%m %H:%M")})
     return out
 
 

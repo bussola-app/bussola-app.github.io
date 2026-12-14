@@ -33,6 +33,7 @@ O `dados-comex.json` fica no repositório porque a versão do claude.ai não con
 ## Painel (independente de computador)
 - **GitHub Pages:** a Edge Function `painel` (`supabase/functions/painel/index.ts`) busca câmbio, bolsa e manchetes e grava em `app_painel`. O `pg_cron` do próprio Supabase chama a função de hora em hora, das 9h às 18h dos dias úteis (`supabase/migrations/20261214160000_painel_agendado.sql`). Nada depende de um computador ligado ou do Claude aberto.
 - **claude.ai:** a página de lá não acessa bancos externos; o painel dela vem de uma tarefa agendada no app do Claude (`scripts/painel-mercado.py`), que só roda com o computador ligado.
+- Moedas: dólar, euro, libra e yuan em reais; bitcoin em reais e em dólar.
 - Fontes: AwesomeAPI (câmbio; se recusar, Yahoo Finance), Yahoo Finance (bolsa), RSS da Receita, Senado, Câmara, Conjur, InfoMoney e Google Notícias.
 - Conferir a última execução: `select status_code, left(content, 300) from net._http_response order by id desc limit 5;`
 
@@ -40,3 +41,9 @@ O `dados-comex.json` fica no repositório porque a versão do claude.ai não con
 Usam o Claude: só funcionam com o app aberto no claude.ai.
 
 Valores e manchetes são informativos, com atraso; não são recomendação de investimento.
+
+## Relatórios (Word e PDF)
+- Toda resposta dos especialistas sai como relatório: resumo da solicitação, destaques, análise, gráficos quando há números, seções, tabela, recomendações, pontos a verificar e fontes.
+- `relatorio.js` monta o relatório na tela e gera o `.docx` e o PDF no próprio navegador, sem biblioteca externa e sem enviar dados a servidor.
+- A calculadora de importação gera o mesmo relatório (também no GitHub Pages, sem o especialista).
+- No claude.ai, o download usa a capacidade `downloads` do artifact.
