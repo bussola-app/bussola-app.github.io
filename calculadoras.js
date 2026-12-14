@@ -360,6 +360,28 @@
     [35, "D", "Risco alto", 0.15, 0.05, 0.25], [0, "E", "Risco muito alto", 0.35, 0, 0]];
   const GAR = { nenhuma: ["Sem garantia", 0, 0], aval: ["Aval ou fiança dos sócios", 0, 0.15], duplicatas: ["Cessão de duplicatas ou recebíveis", 0.70, 0.30],
     seguro: ["Seguro de crédito", 0.90, 0.45], fianca: ["Fiança bancária ou carta de crédito", 1.00, 0.60] }; // [rótulo, aproveitamento do valor, redução da LGD]
+  const POL0 = { pesos: [30, 25, 20, 10, 15], rat: RAT.map(x => [x[0], x[3], x[4], x[5]]), gar: Object.fromEntries(Object.entries(GAR).map(([k, v]) => [k, v[1]])), folga: 7, atraso: 30, piso: "D" };
+  const polSalva = () => { try { const p = JSON.parse(localStorage.getItem("credito.politica")); return p && p.pesos ? p : null; } catch (e) { return null; } };
+  const NOMES = ["Caráter", "Capacidade", "Capital", "Condições", "Colateral"];
+  function polHtml(p) {
+    const n = (id, v, extra = "") => `<input id="${id}" type="number" step="any" value="${v}" style="min-width:70px"${extra}>`;
+    return `<details id="cpol" style="margin-top:14px"><summary><b>Política de crédito (editável)</b> <small id="cpolst">${polSalva() ? "· usando a política salva da empresa" : "· padrão do app"}</small></summary>
+      <div class="f w3" style="margin-top:10px">${NOMES.map((nm, i) => `<label><span>Peso de ${nm}</span>${n("pw" + i, p.pesos[i], ' min="0"')}</label>`).join("")}<p class="note" id="pwm" style="align-self:end"></p></div>
+      <div class="scroll"><table class="mem"><thead><tr><th>Rating</th><th>Nota mínima</th><th>${dica("PD")} ao ano (%)</th><th>Limite até % do PL</th><th>Limite até meses de faturamento</th></tr></thead><tbody>
+      ${RAT.map((x, i) => `<tr><td><b>${x[1]}</b> · ${x[2]}</td><td>${i < 4 ? n("rn" + i, p.rat[i][0]) : "abaixo de D"}</td><td>${n("rp" + i, +(p.rat[i][1] * 100).toFixed(2))}</td><td>${n("rl" + i, +(p.rat[i][2] * 100).toFixed(2))}</td><td>${n("rm" + i, p.rat[i][3])}</td></tr>`).join("")}</tbody></table></div>
+      <div class="f w3" style="margin-top:10px">${Object.entries(GAR).filter(([k]) => k !== "nenhuma" && k !== "aval").map(([k, v]) => `<label><span>${v[0]}: quanto do valor conta (%)</span>${n("ga_" + k, +(p.gar[k] * 100).toFixed(1))}</label>`).join("")}
+        <label><span>Folga na necessidade (dias de compras)</span>${n("pfo", p.folga)}</label><label><span>Atraso médio que trava o rating (dias)</span>${n("pat", p.atraso)}</label>
+        <label><span>Com trava, o rating fica no máximo</span><select id="pps">${["C", "D", "E"].map(r => `<option${r === p.piso ? " selected" : ""}>${r}</option>`).join("")}</select></label></div>
+      <div class="relbar" style="margin:10px 0 0"><button type="button" id="psv">Salvar como política da empresa</button><button type="button" class="g" id="prs">Voltar ao padrão do app</button><small id="pm"></small></div>
+      <p class="note">Fica guardada neste navegador e vale para as próximas análises. Calibre com o histórico de perdas da carteira.</p></details>`;
+  }
+  function polTela() {
+    const v = (id, d) => P(id, d), p = { pesos: [0, 1, 2, 3, 4].map(i => Math.max(0, v("pw" + i, POL0.pesos[i]))),
+      rat: RAT.map((x, i) => [i < 4 ? v("rn" + i, x[0]) : 0, v("rp" + i, x[3] * 100) / 100, v("rl" + i, x[4] * 100) / 100, v("rm" + i, x[5])]),
+      gar: Object.fromEntries(Object.entries(GAR).map(([k, g]) => [k, k === "nenhuma" || k === "aval" ? g[1] : Math.min(1, Math.max(0, v("ga_" + k, g[1] * 100) / 100))])),
+      folga: Math.max(0, v("pfo", 7)), atraso: Math.max(0, v("pat", 30)), piso: ($("pps") || {}).value || "D" };
+    return p;
+  }
   const SEL = (id, rot, ops, v) => `<label><span>${rot}</span><select id="${id}">${ops.map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
   const cre = {
     id: "credito", rotulo: "Análise de crédito de cliente: rating e limite · Tiago",
@@ -374,7 +396,8 @@
         ${SEL("cre", "Restrições (protestos, negativação, ações)", [["nao", "Nenhuma"], ["poucas", "Poucas e pequenas"], ["relevantes", "Relevantes"]], "nao")}
         ${SEL("cse", "Risco do setor do cliente", [["baixo", "Baixo"], ["medio", "Médio"], ["alto", "Alto"]], "medio")}
         ${inp("cco", "Peso do cliente no nosso faturamento (%)", 8)}</div></fieldset>
-      <fieldset><legend>Garantias</legend><div class="f">${SEL("cg", "Tipo", Object.entries(GAR).map(([k, v]) => [k, v[0]]), "nenhuma")}${inp("cgv", "Valor coberto (R$)", 0)}</div></fieldset></section>
+      <fieldset><legend>Garantias</legend><div class="f">${SEL("cg", "Tipo", Object.entries(GAR).map(([k, v]) => [k, v[0]]), "nenhuma")}${inp("cgv", "Valor coberto (R$)", 0)}</div></fieldset>
+      ${polHtml(polSalva() || POL0)}</section>
       <section class="p" style="margin-top:16px" aria-live="polite"><h3>Parecer</h3><div id="co"></div>${barra("c")}${glossario(["5 Cs do crédito", "Rating de crédito", "Limite de crédito", "Exposição", "Perda esperada", "PD", "LGD", "Dívida líquida / EBITDA", "Score de bureau", "Concentração"])}</section>${caixa("c")}`,
     calc() {
       const V = id => P(id, 0), vazio = id => String($(id).value).trim() === "";
@@ -394,19 +417,20 @@
       // Condições: setor, tempo de atividade e concentração
       const cnd = media([{ baixo: 1, medio: 0.6, alto: 0.2 }[r.setor], esc01(r.anos, 1, 10), esc01(r.conc, 0.25, 0.05)]);
       // Colateral: garantia e quanto cobre do pedido
-      const g = GAR[r.gar], cob = r.sol > 0 ? lim(r.garv * g[1] / r.sol, 0, 1) : 0, col = r.gar === "nenhuma" ? 0 : r.gar === "aval" ? 0.35 : 0.3 + 0.7 * cob;
-      r.cs = [["Caráter", car, 30], ["Capacidade", cap, 25], ["Capital", cpt, 20], ["Condições", cnd, 10], ["Colateral", col, 15]];
-      r.nota = Math.round(r.cs.reduce((s, [, v, p]) => s + v * p, 0));
+      const pol = r.pol = polTela(), ga = pol.gar[r.gar], g = GAR[r.gar], cob = r.sol > 0 ? lim(r.garv * ga / r.sol, 0, 1) : 0, col = r.gar === "nenhuma" ? 0 : r.gar === "aval" ? 0.35 : 0.3 + 0.7 * cob;
+      const somaP = pol.pesos.reduce((a, b) => a + b, 0) || 1; r.somaPesos = somaP;
+      r.cs = [car, cap, cpt, cnd, col].map((v, i) => [NOMES[i], v, pol.pesos[i]]);
+      r.nota = Math.round(r.cs.reduce((s, [, v, p]) => s + v * p, 0) * 100 / somaP); // pesos normalizados para 100
       r.travas = [];
       if (r.restr === "relevantes") r.travas.push("restrições relevantes");
       if (r.pl <= 0) r.travas.push("patrimônio líquido negativo ou zero");
       if (r.ebitda <= 0) r.travas.push("EBITDA negativo ou zero");
-      if (r.atraso != null && r.atraso > 30) r.travas.push("atraso médio acima de 30 dias");
-      let ix = RAT.findIndex(x => r.nota >= x[0]); if (r.travas.length) ix = Math.max(ix, 3); // trava: no máximo D
-      const [, rat, leit, pd, fpl, fmes] = RAT[ix]; Object.assign(r, { rat, leit, pd });
-      r.necessidade = r.compras * (r.prazo / 30 + 0.25); // compras no prazo + folga de uma semana
+      if (r.atraso != null && r.atraso > pol.atraso) r.travas.push(`atraso médio acima de ${num(pol.atraso, 0)} dias`);
+      let ix = pol.rat.findIndex((x, i) => i === 4 || r.nota >= x[0]); if (r.travas.length) ix = Math.max(ix, "ABCDE".indexOf(pol.piso)); // trava: no máximo o piso
+      const [, rat, leit] = RAT[ix], [, pd, fpl, fmes] = pol.rat[ix]; Object.assign(r, { rat, leit, pd });
+      r.necessidade = r.compras * (r.prazo / 30 + pol.folga / 30); // compras no prazo + folga
       r.capacidade = Math.min(r.pl * fpl, r.rec / 12 * fmes);
-      r.garLiq = r.garv * g[1];
+      r.garLiq = r.garv * ga;
       r.semGar = Math.max(0, Math.min(r.necessidade, r.capacidade));
       r.sugerido = Math.min(r.necessidade, r.semGar + r.garLiq);
       r.aprovado = Math.min(r.sol, r.sugerido);
@@ -418,12 +442,12 @@
     },
     tabela(r) { return [["Item", "Valor"], ["Rating", `${r.rat} · ${r.leit} (nota ${r.nota}/100)`], ["Decisão", r.decisao], ["Limite solicitado", brl(r.sol)], ["Necessidade (compras no prazo + folga)", brl(r.necessidade)],
       ["Capacidade (PL e faturamento do cliente)", brl(r.capacidade)], ["Garantias aproveitadas", brl(r.garLiq)], ["Limite sugerido", brl(r.sugerido)], ["Limite aprovado", brl(r.aprovado)],
-      ["Perda esperada no período", brl(r.pe)], ["Custo de financiar o prazo (CDI)", r.custo == null ? "—" : brl(r.custo)],
+      ["Perda esperada no período", brl(r.pe)], ["PD indicativa do rating", pc(r.pd, 2)], ["Custo de financiar o prazo (CDI)", r.custo == null ? "—" : brl(r.custo)],
       ...r.cs.map(([n, v, p]) => [`${n} (peso ${p})`, `${Math.round(v * 100)}/100`]),
       ["Liquidez corrente", r.lc == null ? "—" : num(r.lc, 2)], ["Dívida líquida / EBITDA", r.dle == null ? "—" : num(r.dle, 2) + "x"], ["Margem EBITDA", pc(r.mg, 1)], ["Margem líquida", pc(r.ml, 1)], ["PL / ativo total", pc(r.pla, 1)]]; },
     pintar() {
       const r = this.calc(), t = this.tabela(r), cor = { A: "inherit", B: "inherit", C: "inherit", D: "var(--hot)", E: "var(--hot)" }[r.rat];
-      $("co").innerHTML = `<p class="big" style="color:${cor}">Rating ${r.rat} · ${brl(r.aprovado)}</p><p class="sub">${esc(r.decisao)}. ${esc(r.leit)}, nota ${r.nota} de 100.${r.travas.length ? ` Travado em D ou pior por: ${esc(r.travas.join(", "))}.` : ""}</p>
+      $("co").innerHTML = `<p class="big" style="color:${cor}">Rating ${r.rat} · ${brl(r.aprovado)}</p><p class="sub">${esc(r.decisao)}. ${esc(r.leit)}, nota ${r.nota} de 100.${r.travas.length ? ` Travado em ${r.pol.piso} ou pior por: ${esc(r.travas.join(", "))}.` : ""}${polSalva() ? " Política da empresa." : ""}</p>
         <div class="kpi"><div><span>${dica("Limite de crédito", "Limite sugerido")}</span><b>${brl(r.sugerido)}</b></div><div><span>${dica("Exposição", "Necessidade")}</span><b>${brl(r.necessidade)}</b></div><div><span>${dica("Perda esperada")}</span><b>${brl(r.pe)}</b></div><div><span>${dica("Dívida líquida / EBITDA")}</span><b>${r.dle == null ? "—" : num(r.dle, 2) + "x"}</b></div></div>${T3(t[0], t.slice(1))}`;
     },
     rel() {
@@ -433,7 +457,7 @@
         D: ["Vender a prazo só dentro do limite garantido; acima disso, à vista ou antecipado.", "Prazo menor (até 30 dias) e acompanhamento semanal."], E: ["Vender à vista ou com pagamento antecipado.", "Reavaliar só com novas demonstrações ou garantia integral."] }[r.rat];
       return { titulo: `Análise de crédito: ${r.nome}`, resumo: `${r.nome} recebe rating ${r.rat} (${r.leit.toLowerCase()}, nota ${r.nota} de 100). ${r.decisao}: limite de ${brl(r.aprovado)} para ${brl(r.sol)} pedidos, com prazo de ${r.prazo} dias. Perda esperada de ${brl(r.pe)} no período.`,
         destaques: [{ rotulo: "Rating", valor: `${r.rat} (${r.nota}/100)` }, { rotulo: "Limite aprovado", valor: brl(r.aprovado) }, { rotulo: "Perda esperada", valor: brl(r.pe) }, { rotulo: "Dívida líquida / EBITDA", valor: r.dle == null ? "—" : num(r.dle, 2) + "x" }],
-        analise: `A nota combina os 5 Cs do crédito: caráter (histórico de pagamento, restrições e bureau), capacidade (geração de caixa e peso da dívida), capital (patrimônio e liquidez), condições (setor, tempo de atividade e concentração) e colateral (garantias).${fo.length ? ` Pontos fortes: ${fo.join(", ")}.` : ""}${fr.length ? ` Pontos fracos: ${fr.join(", ")}.` : ""}${r.travas.length ? ` O rating foi limitado a D por: ${r.travas.join(", ")}.` : ""}\n\nO limite é o menor entre a necessidade (compras de ${brl(r.compras)} por mês no prazo de ${r.prazo} dias, mais uma semana de folga: ${brl(r.necessidade)}) e a capacidade do cliente pelo rating (parte do PL e meses de faturamento: ${brl(r.capacidade)}), somado às garantias aproveitadas (${brl(r.garLiq)}).\n\nNa ponta financeira: dívida líquida de ${brl(r.dl)}${r.dle != null ? ` (${num(r.dle, 2)}x o EBITDA)` : ""}, liquidez corrente de ${r.lc == null ? "—" : num(r.lc, 2)} e margem EBITDA de ${pc(r.mg, 1)}.${r.custo != null ? ` Financiar ${r.prazo} dias de prazo sobre o limite custa cerca de ${brl(r.custo)} pelo CDI de ${num(r.cdi)}% ao ano.` : ""}`,
+        analise: `A nota combina os 5 Cs do crédito: caráter (histórico de pagamento, restrições e bureau), capacidade (geração de caixa e peso da dívida), capital (patrimônio e liquidez), condições (setor, tempo de atividade e concentração) e colateral (garantias).${fo.length ? ` Pontos fortes: ${fo.join(", ")}.` : ""}${fr.length ? ` Pontos fracos: ${fr.join(", ")}.` : ""}${r.travas.length ? ` O rating foi limitado a ${r.pol.piso} por: ${r.travas.join(", ")}.` : ""}\n\nPolítica ${polSalva() ? "da empresa (salva neste navegador)" : "padrão do app"}: pesos ${r.cs.map(([n, , p]) => `${n.toLowerCase()} ${num(p, 0)}`).join(", ")}; ratings A a D a partir das notas ${r.pol.rat.slice(0, 4).map(x => num(x[0], 0)).join(", ")}.\n\nO limite é o menor entre a necessidade (compras de ${brl(r.compras)} por mês no prazo de ${r.prazo} dias, mais ${num(r.pol.folga, 0)} dias de folga: ${brl(r.necessidade)}) e a capacidade do cliente pelo rating (parte do PL e meses de faturamento: ${brl(r.capacidade)}), somado às garantias aproveitadas (${brl(r.garLiq)}).\n\nNa ponta financeira: dívida líquida de ${brl(r.dl)}${r.dle != null ? ` (${num(r.dle, 2)}x o EBITDA)` : ""}, liquidez corrente de ${r.lc == null ? "—" : num(r.lc, 2)} e margem EBITDA de ${pc(r.mg, 1)}.${r.custo != null ? ` Financiar ${r.prazo} dias de prazo sobre o limite custa cerca de ${brl(r.custo)} pelo CDI de ${num(r.cdi)}% ao ano.` : ""}`,
         graficos: [{ tipo: "barras", titulo: "Nota por critério (0 a 100)", unidade: "pontos", rotulos: r.cs.map(x => x[0]), series: [{ nome: "Nota", valores: r.cs.map(x => Math.round(x[1] * 100)) }] },
           { tipo: "colunas", titulo: "Limite: pedido, necessidade, capacidade e aprovado", unidade: "R$", rotulos: ["Solicitado", "Necessidade", "Capacidade", "Aprovado"], series: [{ nome: "R$", valores: [r.sol, r.necessidade, r.capacidade, r.aprovado].map(Math.round) }] }],
         tabela: { titulo: "Parecer de crédito", colunas: t[0], linhas: t.slice(1) },
@@ -452,6 +476,10 @@
         if (u.empresa) $("cn").value = u.empresa.split(" · ")[0];
         $("cbalm").textContent = `Números trazidos da Análise do balancete${u.empresa ? " (" + u.empresa + ")" : ""}${an !== 1 ? ", anualizados" : ""}.`; go(); };
       for (const e of document.querySelectorAll("#tw input, #tw select")) e.addEventListener("input", go);
+      const pesos = () => { const t = [0, 1, 2, 3, 4].reduce((a, i) => a + Math.max(0, P("pw" + i, 0)), 0); $("pwm").textContent = Math.round(t) === 100 ? "Pesos somam 100." : `Pesos somam ${num(t, 0)}: a nota é ajustada para a escala de 0 a 100.`; };
+      $("cpol").addEventListener("input", pesos); pesos();
+      $("psv").onclick = () => { try { localStorage.setItem("credito.politica", JSON.stringify(polTela())); $("pm").textContent = "Política salva."; $("cpolst").textContent = "· usando a política salva da empresa"; go(); } catch (e) { $("pm").textContent = "Não deu para salvar aqui."; } };
+      $("prs").onclick = () => { try { localStorage.removeItem("credito.politica"); } catch (e) {} const d = $("cpol"); d.outerHTML = polHtml(POL0); $("cpol").open = true; this.on(); $("pm").textContent = "Política padrão restaurada."; };
       ligar("c", () => this.rel(), { tipo: "Análise de crédito", especialista: "Tiago · Tesouraria e Recebíveis" }, () => this.tabela(this.calc())); go();
     },
   };
@@ -459,6 +487,6 @@
   window.CALC = {
     ferramentas: lista.map(f => ({ id: f.id, rotulo: f.rotulo, html: () => f.html(), on: () => f.on() })),
     usar: u => { ({ esc, brl, num, dica, glossario, q, lerPainelDados } = u); $ = id => { const w = document.getElementById("tw"); return w ? w.querySelector("#" + id) : null; }; }, GLOSS,
-    _t: { inss, irrf, avos13, avos13Ano, avosFerias, res, emp, inv, pre, fol },
+    _t: { inss, irrf, avos13, avos13Ano, avosFerias, res, emp, inv, pre, fol, cre, POL0 },
   };
 })();

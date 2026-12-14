@@ -99,7 +99,25 @@
     campo("cg", "fianca"); campo("cgv", 300000); const l2 = lim();
     ok("Crédito", "Fiança bancária aumenta o limite", l2 > l1, `${l1} → ${l2}`);
     campo("cre", "nao"); campo("cg", "nenhuma"); campo("cgv", 0); campo("cv", 50000); const l3 = lim();
-    igual("Crédito", "Limite pela necessidade: R$ 50 mil x (60/30 + 0,25)", l3, 112500, 0.01);
+    igual("Crédito", "Limite pela necessidade: R$ 50 mil x (60 + 7 dias de folga)/30", l3, 111666.67, 0.01);
+  });
+  await teste("Crédito", "Política editável", async () => {
+    const antes = A.localStorage.getItem("credito.politica"); A.localStorage.removeItem("credito.politica");
+    await ferramenta("credito"); await W(200);
+    const nota = () => +(tw().querySelector("#co .sub").textContent.match(/nota (\d+)/) || [])[1];
+    const n0 = nota(); campo("pw4", 0); const n1 = nota();
+    ok("Crédito", "Sem peso para colateral, a nota sobe (cliente sem garantia)", n1 > n0, `${n0} → ${n1}`);
+    campo("rn1", 95); campo("rn0", 99); const r = tw().querySelector("#co .big").textContent;
+    ok("Crédito", "Faixas mais duras rebaixam o rating", /Rating [CDE]/.test(r), r);
+    campo("pfo", 0); campo("cv", 100000); campo("cs", 9e6); campo("rl2", 100); campo("rm2", 12);
+    contem("Crédito", "Folga zero: necessidade = compras x prazo/30", tw().querySelector("#co").textContent, "R$ 200.000,00");
+    tw().querySelector("#psv").click(); const salvo = JSON.parse(A.localStorage.getItem("credito.politica") || "null");
+    ok("Crédito", "Salva a política", salvo && salvo.pesos[4] === 0 && salvo.folga === 0);
+    await ferramenta("investimento"); await ferramenta("credito");
+    igual("Crédito", "Política salva volta ao reabrir", +tw().querySelector("#pw4").value, 0);
+    tw().querySelector("#prs").click(); await W(100);
+    igual("Crédito", "Voltar ao padrão", +tw().querySelector("#pw4").value, 15);
+    if (antes === null) A.localStorage.removeItem("credito.politica"); else A.localStorage.setItem("credito.politica", antes);
   });
   await teste("Crédito", "Usar a Análise do balancete", async () => {
     const t = await ferramenta("balancete"); t.querySelector("#bex").click(); await W(300);
