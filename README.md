@@ -3,7 +3,7 @@
 App da equipe de especialistas (finanças, controladoria, fiscal, comex, custos, jurídico e outras áreas): apresentação, recepção, abas de especialistas, módulos e calculadora de importação com NCM, TEC, listas Gecex e TIPI.
 
 - **Página:** https://bussola-app.github.io/
-- **No Claude** (com respostas dos especialistas): https://claude.ai/artifact/X7CfXBf4qaxJYAnXJ25gwp
+- **Versão com especialistas** (respostas pelo Claude de quem acessa): https://bussola-app.github.io/especialistas/
 
 ## Onde fica cada coisa
 | O quê | Onde |
