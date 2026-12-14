@@ -176,8 +176,34 @@ function ligarRel(o,meta,bw,bp,msg){
     finally{b.disabled=false;b.textContent=t}};
   bw.onclick=()=>ir(bw,"docx");bp.onclick=()=>ir(bp,"pdf");
 }
+/* fora do claude.ai: busca online na hora (função "busca" no Supabase: Câmara, Senado, Wikipédia, agências oficiais e notícias),
+   com os trechos ranqueados por relevância; a resposta fica na própria tela da Bússola */
+async function buscaOnline(q){
+  const out=$("out"),btn=$("go");if(btn)btn.disabled=true;const t0=Date.now();
+  const tk=()=>{out.innerHTML=`<span class="espera"><i></i>Pesquisando agora na internet (Câmara, Senado, agências oficiais, Wikipédia e notícias)… ${Math.round((Date.now()-t0)/1000)} s</span>`};tk();const iv=setInterval(tk,1000);
+  try{
+    const r=await fetch(SB_URL+"/functions/v1/busca?q="+encodeURIComponent(q),{headers:{apikey:SB_KEY}});
+    const d=await r.json();if(!r.ok)throw new Error(d&&d.erro||"HTTP "+r.status);
+    out.textContent="";
+    if(!d.trechos.length){out.textContent="Não achei nada nas fontes públicas consultadas agora. Tente outras palavras (ex.: o número da lei ou o assunto).";return null}
+    const dt=x=>/^\d{4}-\d{2}-\d{2}/.test(x)?x.slice(8,10)+"/"+x.slice(5,7)+"/"+x.slice(0,4):x;
+    const ok=d.fontes.filter(f=>f.ok),quando=new Date(d.consultado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
+    return {titulo:"Busca online: "+q,
+      resumo:d.trechos.slice(0,2).map(t=>t.texto+" ("+t.fonte+(t.data?", "+dt(t.data):"")+")").join(" "),
+      destaques:[{rotulo:"Consultado em",valor:quando},{rotulo:"Fontes que responderam",valor:ok.length+" de "+d.fontes.length},{rotulo:"Resultados",valor:String(d.itens.length)}],
+      analise:"Resposta montada agora, direto das fontes públicas da internet, sem memória antiga: o app busca nas bases abertas da Câmara e do Senado, nas agências oficiais, na Wikipédia e em notícias, quebra os textos em frases e as ordena por relevância para a pergunta"+(d.recente?", dando peso maior às mais recentes":"")+". Os trechos abaixo vêm de cada fonte, com o link para conferir.",
+      secoes:[{titulo:"Trechos mais relevantes",texto:d.trechos.map(t=>"- "+t.texto+" ["+t.fonte+(t.data?", "+dt(t.data):"")+"]").join("\n")}],
+      tabela:{titulo:"Resultados encontrados",colunas:["Fonte","Título","Data"],linhas:d.itens.slice(0,15).map(x=>[x.fonte,x.titulo,dt(x.data)])},
+      graficos:ok.some(f=>f.n)?[{tipo:"barras",titulo:"Resultados por fonte",unidade:"itens",rotulos:d.fontes.map(f=>f.fonte),series:[{nome:"Resultados",valores:d.fontes.map(f=>f.n)}]}]:[],
+      recomendacoes:["Abra o link da fonte oficial antes de decidir; proposta (PEC, PL) ainda pode mudar até virar norma."],
+      verificar:["Texto final da norma no Planalto ou no DOU","Situação atual da proposta (tramitação) na Câmara ou no Senado"],
+      fontes:d.itens.slice(0,12).map(x=>({nome:x.fonte+" · "+x.titulo,url:x.url}))};
+  }catch(e){out.textContent="A busca online não respondeu agora. Verifique a internet e tente de novo.";return null}
+  finally{clearInterval(iv);if(btn)btn.disabled=false}
+}
 async function relatorioIA(a,q,tarefa,tipo){
   $("res").innerHTML=`<div class="out" id="out"></div>`;
+  if(!sample)return await buscaOnline(q);
   const v=await pedir(persona(a)+"\n\nTarefa: "+tarefa+"\n\n"+FORMATO+"\n\nSolicitação: "+q,$("out"),$("go"),true);
   if(!v||typeof v!=="object"){if(v!==null)$("out").textContent="Não deu para montar o relatório; tente reformular.";return null}
   return v;
@@ -644,7 +670,7 @@ function modTexto(id,titulo,desc,agPadrao,ph,montar,extra){
   <div class="formato"><span>Resumo</span><span>Análise</span><span>Gráficos</span><span>Word</span><span>PDF</span></div>
   <div class="who" id="who"></div></section>
   <div id="res" style="margin-top:16px"><div class="out" id="out">O relatório aparece aqui: resumo da solicitação, análise, gráficos quando houver números, e botões para baixar em Word e PDF.</div></div>
-  <p class="note">Resposta gerada pelo especialista com o Claude. Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</p></main>`;
+  <p class="note">${sample?"Resposta gerada pelo especialista com o Claude.":"Resposta buscada agora em fontes públicas da internet (Câmara, Senado, agências oficiais, Wikipédia e notícias)."} Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</p></main>`;
   V[id].on=()=>{
     const who=()=>{const a=ag($("ag-"+id).value);$("who").innerHTML=`<span class="av">${esc(a[1][0])}</span><span><b style="color:var(--ink)">${esc(a[1])}</b> · ${esc(a[2])}</span>`};
     $("ag-"+id).addEventListener("change",who);who();
@@ -653,7 +679,7 @@ function modTexto(id,titulo,desc,agPadrao,ph,montar,extra){
     $("fq").addEventListener("submit",async e=>{e.preventDefault();const q=$("q").value.trim();if(!q)return;
       const a=ag($("ag-"+id).value);await montar(a,q);});
     const auto=!!pend.q;Object.assign(pend,{q:"",agente:null,motivo:""});
-    if(auto&&sample)$("fq").requestSubmit();
+    if(auto)$("fq").requestSubmit();
   };
 }
 modTexto("consulta","Consultoria","Pergunta direta ao especialista da área, com resposta em relatório.","maestro","Escreva a pergunta",

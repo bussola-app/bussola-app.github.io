@@ -1,0 +1,146 @@
+// Busca online do app Bússola (site público, sem o Claude).
+// Consulta na hora fontes públicas e abertas (Câmara, Senado, Wikipédia, agências oficiais e GDELT),
+// quebra os textos em frases e ranqueia por relevância (BM25 com bônus de data) para montar a resposta.
+// Só lê: não grava nada, não usa chave e só chama os endereços fixos abaixo.
+import { XMLParser } from "npm:fast-xml-parser@4.5.0";
+
+const UA = { "User-Agent": "Mozilla/5.0 (bussola-busca)", Accept: "application/json, application/xml, text/xml, */*" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey, content-type, authorization", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+const FEEDS: [string, string][] = [
+  ["Agência Câmara", "https://www.camara.leg.br/noticias/rss/ultimas-noticias"],
+  ["Agência Senado", "https://www12.senado.leg.br/noticias/feed/todasnoticias/RSS"],
+  ["Receita Federal", "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/RSS"],
+];
+const STOP = new Set(("a o e é de da do das dos em no na nos nas um uma uns umas para por com sem que qual quais quem como onde quando " +
+  "sobre ao aos à às se sua seu suas seus ou mais menos muito pelo pela pelos pelas isso esse essa este esta foi ser são está estão " +
+  "tem ter me te lhe nós vocês você eu ele ela eles elas já ainda também só pode deve sobre última ultima últimas ultimas último ultimo " +
+  "recente recentes nova novo novas novos atual atuais vigente hoje agora saiu sairam qual quais o que diz fale fala explique quero saber").split(" "));
+const SIGLAS: Record<string, string> = { pec: "PEC", pl: "PL", plp: "PLP", mp: "MPV", mpv: "MPV", pdl: "PDL", "medida provisória": "MPV", "medida provisoria": "MPV",
+  "projeto de lei complementar": "PLP", "projeto de lei": "PL", "emenda constitucional": "PEC", "proposta de emenda": "PEC" };
+const cache = new Map<string, { t: number; v: unknown }>();
+const TTL = 15 * 60 * 1000;
+
+const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const limpa = (s: string) => String(s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+const termos = (q: string) => [...new Set(sem(q).split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w)))];
+const https = (u: string) => (/^https:\/\//.test(u) ? u : "");
+
+async function get(url: string, ms = 9000): Promise<string> {
+  const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(ms) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return await r.text();
+}
+type Item = { fonte: string; titulo: string; texto: string; url: string; data: string; tipo: string };
+
+async function camara(sig: string | null, kw: string[], ano: number): Promise<Item[]> {
+  const p = new URLSearchParams({ ordem: "DESC", ordenarPor: "id", itens: "8" });
+  if (sig) p.set("siglaTipo", sig);
+  if (kw.length) { p.set("keywords", kw.slice(0, 4).join(" ")); p.append("ano", String(ano)); p.append("ano", String(ano - 1)); }
+  const j = JSON.parse(await get("https://dadosabertos.camara.leg.br/api/v2/proposicoes?" + p));
+  return (j.dados || []).map((x: any) => ({ fonte: "Câmara dos Deputados", tipo: "proposicao", titulo: `${x.siglaTipo} ${x.numero}/${x.ano}`,
+    texto: limpa(x.ementa), url: `https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao=${x.id}`, data: String(x.ano) }));
+}
+async function senado(sig: string | null, kw: string[], ano: number): Promise<Item[]> {
+  const p = new URLSearchParams({ ano: String(ano) });
+  if (sig) p.set("sigla", sig === "MPV" ? "MPV" : sig);
+  if (kw.length) p.set("termo", kw.slice(0, 3).join(" "));
+  if (!sig && !kw.length) return [];
+  const j = JSON.parse(await get("https://legis.senado.leg.br/dadosabertos/processo?" + p, 12000));
+  return (Array.isArray(j) ? j : []).sort((a: any, b: any) => String(b.dataApresentacao).localeCompare(String(a.dataApresentacao))).slice(0, 8)
+    .map((x: any) => ({ fonte: "Senado Federal", tipo: "proposicao", titulo: `${x.identificacao}${x.situacaoAtual ? " · " + String(x.situacaoAtual).toLowerCase() : ""}`,
+      texto: limpa(x.ementa), url: `https://www25.senado.leg.br/web/atividade/materias/-/materia/${x.codigoMateria}`, data: String(x.dataApresentacao || "") }));
+}
+async function wikipedia(q: string): Promise<Item[]> {
+  const s = JSON.parse(await get("https://pt.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=3&srsearch=" + encodeURIComponent(q)));
+  const ids = (s.query?.search || []).map((x: any) => x.pageid).join("|");
+  if (!ids) return [];
+  const e = JSON.parse(await get(`https://pt.wikipedia.org/w/api.php?action=query&prop=extracts|info&inprop=url&exintro=1&explaintext=1&format=json&pageids=${ids}`));
+  return Object.values(e.query?.pages || {}).map((x: any) => ({ fonte: "Wikipédia", tipo: "referencia", titulo: x.title,
+    texto: limpa(x.extract).slice(0, 1500), url: https(x.fullurl), data: String(x.touched || "").slice(0, 10) }));
+}
+async function feeds(kw: string[]): Promise<Item[]> {
+  const xp = new XMLParser({ ignoreAttributes: true });
+  const out: Item[] = [];
+  await Promise.all(FEEDS.map(async ([nome, url]) => {
+    try {
+      const it = xp.parse(await get(url)).rss?.channel?.item || [];
+      for (const x of (Array.isArray(it) ? it : [it])) {
+        const t = limpa(x.title), d = limpa(x.description).slice(0, 600), alvo = sem(t + " " + d);
+        if (kw.some((w) => alvo.includes(w))) out.push({ fonte: nome, tipo: "noticia", titulo: t, texto: d, url: https(String(x.link || "")), data: new Date(x.pubDate || 0).toISOString().slice(0, 10) });
+      }
+    } catch (_) { /* fonte fora do ar: segue com as outras */ }
+  }));
+  return out;
+}
+async function gdelt(q: string): Promise<Item[]> {
+  const t = await get(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q + " sourcelang:por")}&mode=artlist&format=json&maxrecords=10&sort=datedesc&timespan=3months`, 10000);
+  if (!t.trim().startsWith("{")) return [];
+  return (JSON.parse(t).articles || []).map((x: any) => ({ fonte: limpa(x.domain), tipo: "noticia", titulo: limpa(x.title), texto: limpa(x.title),
+    url: https(x.url), data: String(x.seendate || "").replace(/^(\d{4})(\d{2})(\d{2}).*/, "$1-$2-$3") }));
+}
+
+/* ranqueamento: BM25 nas frases + bônus para texto mais novo quando a pergunta pede o mais recente */
+function ranquear(itens: Item[], kw: string[], recente: boolean) {
+  const frases: { f: string; i: number; tk: string[] }[] = [];
+  itens.forEach((it, i) => (it.titulo + ". " + it.texto).split(/(?<=[.!?;])\s+/).forEach((f) => { if (f.length > 25) frases.push({ f: f.trim(), i, tk: sem(f).split(/[^a-z0-9]+/) }); }));
+  const N = frases.length || 1, med = frases.reduce((s, x) => s + x.tk.length, 0) / N;
+  const df = Object.fromEntries(kw.map((w) => [w, frases.filter((x) => x.tk.some((t) => t.startsWith(w))).length]));
+  const hoje = Date.now();
+  const nota = (x: { tk: string[]; i: number }) => {
+    let s = 0;
+    for (const w of kw) {
+      const tf = x.tk.filter((t) => t.startsWith(w)).length;
+      if (tf) s += Math.log(1 + (N - df[w] + 0.5) / (df[w] + 0.5)) * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * x.tk.length / med));
+    }
+    const d = Date.parse(itens[x.i].data);
+    if (recente && !isNaN(d)) s *= 1 + Math.max(0, 1 - (hoje - d) / (365 * 864e5));
+    return s;
+  };
+  const notas = frases.map((x) => ({ ...x, s: nota(x) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
+  const vistos = new Set<string>(), trechos: { texto: string; fonte: string; url: string; data: string }[] = [];
+  for (const x of notas) {
+    const k = sem(x.f).slice(0, 60);
+    if (vistos.has(k)) continue; vistos.add(k);
+    trechos.push({ texto: x.f.slice(0, 400), fonte: itens[x.i].fonte, url: itens[x.i].url, data: itens[x.i].data });
+    if (trechos.length >= 6) break;
+  }
+  const relev = itens.map((it, i) => ({ it, s: Math.max(0, ...notas.filter((x) => x.i === i).map((x) => x.s)) }));
+  return { trechos, itens: relev.sort((a, b) => b.s - a.s).map((x) => x.it) };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const q = (new URL(req.url).searchParams.get("q") || "").trim().slice(0, 200);
+  const json = (v: unknown, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
+  if (q.length < 3) return json({ erro: "Escreva a pergunta." }, 400);
+  const ck = sem(q), c = cache.get(ck);
+  if (c && Date.now() - c.t < TTL) return json(c.v);
+
+  const qs = sem(q);
+  const sig = Object.entries(SIGLAS).sort((a, b) => b[0].length - a[0].length).find(([k]) => new RegExp(`\\b${sem(k)}s?\\b`).test(qs))?.[1] || null;
+  const recente = /ultim|recente|nova|novo|atual|vigente|hoje|saiu|aprovad|promulgad/.test(qs);
+  const kw = termos(q).filter((w) => !Object.keys(SIGLAS).includes(w) && !/^(pecs?|pls?|plps?|mps?|mpvs?)$/.test(w));
+  const ano = new Date().getFullYear();
+  const fontes: [string, Promise<Item[]>][] = [
+    ["Câmara dos Deputados", sig || kw.length ? camara(sig, sig && recente ? [] : kw, ano) : Promise.resolve([])],
+    ["Senado Federal", senado(sig, sig && recente ? [] : kw, ano)],
+    ["Wikipédia", wikipedia(sig === "PEC" && !kw.length ? `Emenda Constitucional ${ano}` : q)],
+    ["Agências oficiais", feeds(kw.length ? kw : sig ? [sem(sig)] : [])],
+    ["Notícias (GDELT)", gdelt(kw.length ? kw.join(" ") : q)],
+  ];
+  const res = await Promise.allSettled(fontes.map((f) => f[1]));
+  const itens: Item[] = [], status: { fonte: string; ok: boolean; n: number }[] = [];
+  res.forEach((r, i) => { const v = r.status === "fulfilled" ? r.value : []; itens.push(...v); status.push({ fonte: fontes[i][0], ok: r.status === "fulfilled", n: v.length }); });
+  const vistos = new Set<string>();
+  const unicos = itens.filter((x) => x.url && !vistos.has(x.url) && vistos.add(x.url));
+  // pergunta sem assunto (ex.: "última PEC"): a resposta é a lista mais nova, por data
+  const rk = kw.length ? ranquear(unicos, kw, recente) : (() => {
+    const ord = [...unicos].sort((a, b) => (b.tipo === "proposicao" ? 1 : 0) - (a.tipo === "proposicao" ? 1 : 0) || b.data.localeCompare(a.data));
+    const sel = [...ord.filter((x) => x.tipo === "proposicao").slice(0, 4), ...ord.filter((x) => x.tipo !== "proposicao").slice(0, 2)];
+    return { itens: ord, trechos: sel.map((x) => ({ texto: (x.titulo + ": " + x.texto).slice(0, 400), fonte: x.fonte, url: x.url, data: x.data })) };
+  })();
+  const v = { pergunta: q, consultado_em: new Date().toISOString(), sigla: sig, recente, trechos: rk.trechos, itens: rk.itens.slice(0, 20), fontes: status };
+  cache.set(ck, { t: Date.now(), v });
+  if (cache.size > 300) cache.delete(cache.keys().next().value!);
+  return json(v);
+});

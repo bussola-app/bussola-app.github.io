@@ -31,6 +31,7 @@ App da equipe de especialistas (finanças, controladoria, fiscal, comex, custos,
 O `dados-comex.json` fica no repositório porque a versão do claude.ai não consegue ler bancos externos: lá o app usa o arquivo.
 
 ## Painel (independente de computador)
+- **Busca online (site público, sem o Claude):** a Edge Function `busca` (`supabase/functions/busca/index.ts`) consulta na hora as bases abertas da Câmara e do Senado, as agências oficiais (Câmara, Senado, Receita), a Wikipédia e notícias (GDELT), quebra os textos em frases e as ordena por relevância (BM25, com peso maior às mais recentes quando a pergunta pede "última" ou "atual"). Consultoria, Legislação, Documentos e Processos respondem na própria tela com esse resultado e os links. Só lê; sem chave; cache de 15 minutos.
 - **GitHub Pages:** a Edge Function `painel` (`supabase/functions/painel/index.ts`) busca câmbio, bolsa e manchetes e grava em `app_painel`. O `pg_cron` do próprio Supabase chama a função de hora em hora, das 9h às 18h dos dias úteis (`supabase/migrations/20261214160000_painel_agendado.sql`). Nada depende de um computador ligado ou do Claude aberto.
 - **claude.ai:** a página de lá não acessa bancos externos; o painel dela vem de uma tarefa agendada no app do Claude (`scripts/painel-mercado.py`), que só roda com o computador ligado.
 - Moedas: dólar, euro, libra e yuan em reais; bitcoin em reais e em dólar.
