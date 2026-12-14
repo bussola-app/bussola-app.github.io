@@ -14,7 +14,12 @@ App da equipe de especialistas (finanças, controladoria, fiscal, comex, custos,
 | Estrutura do banco | `supabase/migrations/` |
 | Scripts | `scripts/tabelas-comex.py` (monta a base a partir das tabelas oficiais), `scripts/painel-mercado.py` (coleta o painel) |
 
-O banco só aceita leitura pela chave pública (RLS); a gravação é feita pelo dono do projeto.
+## Segurança
+- A chave do Supabase no `index.html` é a **publicável** (feita para ir no navegador). Ela só lê: `app_painel`, `ncm_arvore`, `ncm_itens`, as colunas leves de `comex_fontes` e a função `comex_base`. Gravar, apagar e as funções de carga (schema `privado`) exigem o dono do projeto.
+- A extensão `http` só existe durante a carga da base (`privado.comex_carregar` cria e remove).
+- O navegador guarda a base de comex (IndexedDB) e só baixa de novo quando a versão no banco muda.
+- A biblioteca de planilhas (SheetJS no cdnjs) carrega com verificação de integridade (SRI).
+- Nunca ponha aqui a chave `service_role`, senhas ou a chave da API da Anthropic: o repositório é público.
 
 ## Atualizar a base de comex (resolução Gecex nova, TIPI nova)
 1. Baixe as tabelas oficiais e rode `python3 scripts/tabelas-comex.py --ncm ... --tec ... --tipi ...` (gera `dados-comex.json`).

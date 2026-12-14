@@ -530,13 +530,22 @@ const D={desc:"Ponte rolante univiga 10 t",inco:"FOB",valor:100000,moeda:"US$",c
 const REG={"real-ind":["Lucro Real, indústria",1,1,1],"real-com":["Lucro Real, comércio",1,0,1],"pres-ind":["Presumido, indústria",1,1,0],"pres-com":["Presumido, comércio",1,0,0],"imob":["Ativo imobilizado (sem crédito imediato)",0,0,0]};
 const inp=(id,n,step="any",t="number")=>`<label>${n}<input id="${id}" type="${t}" step="${step}"></label>`;
 let BASE=null,carregando=null;
+/* cache da base de comex no navegador (IndexedDB), pela versão gravada no banco; falha em silêncio */
+const cacheDB=()=>new Promise((ok,er)=>{const r=indexedDB.open("empresa-especialistas",1);r.onupgradeneeded=()=>r.result.createObjectStore("comex");r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)});
+async function cacheLer(ver){try{const db=await cacheDB();return await new Promise(ok=>{const g=db.transaction("comex").objectStore("comex").get("base");g.onsuccess=()=>ok(g.result&&g.result.ver===ver?g.result.base:null);g.onerror=()=>ok(null)})}catch(e){return null}}
+async function cacheGravar(ver,base){try{const db=await cacheDB();db.transaction("comex","readwrite").objectStore("comex").put({ver,base},"base")}catch(e){}}
 async function base(){
   if(BASE)return BASE;
   if(!carregando)carregando=(async()=>{
     /* fora do claude.ai: a base vem do Supabase (tabelas ncm_arvore, ncm_itens e comex_fontes); se falhar, usa o arquivo */
     if(!(window.claude&&claude.use))try{const e=$("prog");if(e)e.textContent="Carregando as tabelas oficiais do banco de dados…";
-      const q=await fetch(SB_URL+"/rest/v1/rpc/comex_base",{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:"{}"});
-      if(q.ok){const j=await q.json();if(j&&j.itens&&Object.keys(j.itens).length){BASE=j;return BASE}}}catch(e){}
+      const h={apikey:SB_KEY,"Content-Type":"application/json"};
+      /* versão da base (resposta pequena); se o navegador já tem a mesma, não baixa de novo */
+      const v=await fetch(SB_URL+"/rest/v1/comex_fontes?id=eq.atual&select=gerado,carregado_em",{headers:h}).then(r=>r.ok?r.json():[]).catch(()=>[]);
+      const ver=v[0]?v[0].gerado+"|"+v[0].carregado_em:"",loc=ver&&await cacheLer(ver);
+      if(loc&&loc.itens){BASE=loc;return BASE}
+      const q=await fetch(SB_URL+"/rest/v1/rpc/comex_base",{method:"POST",headers:h,body:"{}"});
+      if(q.ok){const j=await q.json();if(j&&j.itens&&Object.keys(j.itens).length){BASE=j;if(ver)cacheGravar(ver,j);return BASE}}}catch(e){}
     const r=await fetch("dados-comex.json");if(!r.ok)throw new Error("HTTP "+r.status);
     const tot=+r.headers.get("content-length")||0,rd=r.body.getReader();let rec=0;const ch=[];
     for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);rec+=value.length;const e=$("prog");if(e)e.textContent=`Carregando as tabelas oficiais: ${Math.round(rec/1024)} KB${tot?" de "+Math.round(tot/1024)+" KB":""}`}
@@ -685,7 +694,7 @@ T.importacao.on=async()=>{
   $("exup").addEventListener("change",async e=>{const fl=e.target.files[0];if(!fl)return;$("exmsg").textContent="Lendo a planilha…";
     try{let rows;
       if(/\.csv$/i.test(fl.name)){const tx=await fl.text();const sep=tx.split("\n")[0].includes(";")?";":",";rows=tx.split(/\r?\n/).filter(Boolean).map(l=>l.split(sep).map(c=>c.replace(/^"|"$/g,"").trim()))}
-      else{if(!window.XLSX)await new Promise((ok,er)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=ok;s.onerror=er;document.head.appendChild(s)});
+      else{if(!window.XLSX)await new Promise((ok,er)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==";s.crossOrigin="anonymous";s.referrerPolicy="no-referrer";s.onload=ok;s.onerror=er;document.head.appendChild(s)});
         const wb=XLSX.read(await fl.arrayBuffer());rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false})}
       const h=rows.findIndex(r=>r.some(c=>/^ncm$/i.test(String(c).trim())));if(h<0)throw new Error("sem coluna NCM");
       const cab=rows[h].map(c=>semAc(c));const col=(...k)=>cab.findIndex(c=>k.some(x=>c.includes(x)));
