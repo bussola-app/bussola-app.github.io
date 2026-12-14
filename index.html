@@ -758,9 +758,10 @@ T.importacao=()=>`
 </section></div>
 <section class="p" style="margin-top:16px"><h3>Memória de cálculo</h3>
   <div class="scroll"><table class="mem" id="mem"></table></div>
-  <div class="relbar" style="margin:12px 0 0"><button type="button" id="irw">Relatório em Word</button><button type="button" id="irp">Relatório em PDF</button><button type="button" class="g" id="cpm">Copiar tabela</button><small id="irmsg"></small></div>
-  <p class="note">O relatório traz resumo, análise, gráfico da composição do custo e a memória de cálculo. "Copiar tabela" leva a memória pronta para colar no Excel.</p>
+  <div class="relbar" style="margin:12px 0 0"><button type="button" id="irv">Ver relatório</button><button type="button" id="irw">Relatório em Word</button><button type="button" id="irp">Relatório em PDF</button><button type="button" class="g" id="cpm">Copiar tabela</button><small id="irmsg"></small></div>
+  <p class="note">O relatório traz sumário, resumo, análise, gráfico da composição do custo e a memória de cálculo. "Copiar tabela" leva a memória pronta para colar no Excel.</p>
 </section>
+<div id="irel" style="margin-top:16px"></div>
 <section class="p" style="margin-top:16px"><h3>Ex-tarifários concedidos</h3>
   <p class="sub">A lista oficial de Ex-tarifários de BK e BIT vigentes fica no <a href="https://www.gov.br/mdic/pt-br/assuntos/sdic/ex-tarifario/estatisticas/ex-tarifarios-vigentes">painel do MDIC</a>. Carregue aqui uma planilha (CSV ou Excel) com as colunas NCM, Ex, Descrição, Alíquota, Ato, Início e Término: os Ex da NCM aparecem na classificação acima.</p>
   <div class="tools"><label class="up"><input id="exup" type="file" accept=".csv,.xlsx,.xls">Carregar planilha de Ex</label><button type="button" id="exlimpa">Limpar lista</button></div>
@@ -815,6 +816,7 @@ T.importacao.on=async()=>{
     catch(e){$("irmsg").textContent=e&&e.code==="indisponivel"?"Baixar não está disponível aqui; use Copiar tabela.":"Não deu para gerar o arquivo agora."}
     finally{b.disabled=false;b.textContent=t}};
   $("irw").onclick=gerar("docx");$("irp").onclick=gerar("pdf");
+  $("irv").onclick=()=>{const o=Rel.normalizar(relImp()),m=Object.assign({},metaImp,{data:Rel.dataHoje()});$("irel").innerHTML=Rel.html(o,m);Rel.desenhar($("irel"),o);$("irel").scrollIntoView({block:"start"})};
   $("fc").addEventListener("input",go);$("fc").addEventListener("submit",e=>e.preventDefault());$("desc").addEventListener("input",go);
   $("regime").addEventListener("change",()=>{const g=REG[$("regime").value];$("cicms").checked=!!g[1];$("cipi").checked=!!g[2];$("cpc").checked=!!g[3];go()});
   $("reset").addEventListener("click",()=>{st=Object.assign({},D);put(st);escolher(st.ncm,true)});
