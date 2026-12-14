@@ -6,10 +6,11 @@ Uso:  python3 scripts/painel-mercado.py [--saida arquivo.json] [--sql arquivo.sq
 Fontes públicas, sem chave:
   - Câmbio e bitcoin: AwesomeAPI (economia.awesomeapi.com.br)
   - Ibovespa e ações: Yahoo Finance (query1.finance.yahoo.com, gráfico diário)
+  - Indicadores: Banco Central (SGS: Selic, CDI, TJLP, IPCA, IGP-M, INCC; PTAX; Focus), APIs públicas
   - Manchetes (só título, fonte, data e link): RSS de Receita Federal, Agência Senado,
     Agência Câmara, Conjur, InfoMoney e buscas do Google Notícias (reforma tributária; STF/STJ/CARF)
 
-Saída: um JSON {atualizado, cotacoes:[...], noticias:[...]} que o Claude grava no banco
+Saída: um JSON {atualizado, cotacoes:[...], indicadores:{...}, noticias:[...]} que o Claude grava no banco
 do app (coleção "painel"). O app não busca dados de fora: o navegador bloqueia.
 Com --sql, grava também o comando que põe o painel na tabela public.app_painel do Supabase
 (versão do app no GitHub Pages); o Claude roda esse arquivo com execute_sql.
@@ -24,6 +25,7 @@ import json
 import re
 import secrets
 import sys
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -78,6 +80,89 @@ def acao(sim: str, nome: str, un: str) -> dict | None:
     return {"id": sim.replace(".SA", "").replace("^", ""), "nome": nome, "grupo": "bolsa", "valor": preco,
             "var": m["regularMarketChangePercent"] if "regularMarketChangePercent" in m else ((preco / ant - 1) * 100 if ant else 0.0), "un": un, "serie": [round(x, 2) for x in fech[-22:]],
             "hora": dt.datetime.fromtimestamp(m.get("regularMarketTime", 0)).strftime("%d/%m %H:%M")}
+
+
+MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+JUROS = [(432, "Selic", "Selic meta", "vigente"), (4389, "CDI", "CDI", "dia"), (256, "TJLP", "TJLP", "mes")]
+INFL = [(433, "IPCA", "IPCA"), (189, "IGP-M", "IGP-M"), (192, "INCC", "INCC (construção)")]
+PTAX = [("USD", "Dólar PTAX"), ("EUR", "Euro PTAX"), ("GBP", "Libra PTAX")]
+FOCUS = [("IPCA", "IPCA", "%"), ("Selic", "Selic no fim do ano", "% a.a."), ("Câmbio", "Dólar no fim do ano", "R$"),
+         ("PIB Total", "PIB", "%"), ("IGP-M", "IGP-M", "%")]
+
+
+def ref_mes(d: str) -> str:
+    _, m, a = d.split("/")
+    return f"{MES[int(m) - 1]}/{a}"
+
+
+def sgs(c: int, n: int) -> list[tuple[str, float]]:
+    # o SGS aceita no máximo 20 em "ultimos": acima disso pede por data inicial
+    if n <= 20:
+        q = f"/ultimos/{n}?formato=json"
+    else:
+        h = dt.date.today().replace(day=1)
+        m = h.year * 12 + h.month - 1 - (n + 2)
+        q = f"?formato=json&dataInicial=01/{m % 12 + 1:02d}/{m // 12}"
+    j = json.loads(get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{c}/dados{q}"))
+    return [(x["data"], float(x["valor"])) for x in j][-n:]
+
+
+def acum(L) -> float:
+    p = 1.0
+    for _, v in L:
+        p *= 1 + v / 100
+    return (p - 1) * 100
+
+
+def indicadores(falhas: list[str]) -> dict:
+    """Mesma lógica da Edge Function (supabase/functions/painel/index.ts)."""
+    itens, ptax, focus = [], [], None
+    for c, i, nome, t in JUROS:
+        try:
+            d, v = sgs(c, 1)[-1]
+            itens.append({"id": i, "nome": nome, "grupo": "juros", "valor": v, "un": "% a.a.",
+                          "ref": "meta vigente" if t == "vigente" else d[:5] if t == "dia" else ref_mes(d)})
+        except Exception as e:
+            falhas.append(f"SGS {c}: {e}")
+    for c, i, nome in INFL:
+        try:
+            L = sgs(c, 24)
+            serie = [round(acum(L[k - 12:k]), 2) for k in range(12, len(L) + 1)]
+            itens.append({"id": i, "nome": nome, "grupo": "inflacao", "valor": serie[-1], "un": "% em 12 meses",
+                          "ref": ref_mes(L[-1][0]), "mes": L[-1][1], "serie": serie})
+        except Exception as e:
+            falhas.append(f"SGS {c}: {e}")
+    hoje = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3)))
+    ini, fim = (hoje - dt.timedelta(days=10)).strftime("%m-%d-%Y"), hoje.strftime("%m-%d-%Y")
+    for m, nome in PTAX:
+        try:
+            u = ("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,"
+                 f"dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='{m}'&@dataInicial='{ini}'"
+                 f"&@dataFinalCotacao='{fim}'&$format=json")
+            f = [x for x in json.loads(get(u))["value"] if x["tipoBoletim"] == "Fechamento"]
+            if f:
+                a, mm, d = f[-1]["dataHoraCotacao"][:10].split("-")
+                ptax.append({"id": m, "nome": nome, "compra": f[-1]["cotacaoCompra"], "venda": f[-1]["cotacaoVenda"], "ref": f"{d}/{mm}/{a}"})
+        except Exception as e:
+            falhas.append(f"PTAX {m}: {e}")
+    try:
+        y = hoje.year + (1 if hoje.month >= 11 else 0)
+        anos = [str(y), str(y + 1)]
+        filt = ("(" + " or ".join(f"Indicador eq '{f[0]}'" for f in FOCUS) + ") and baseCalculo eq 0 and ("
+                + " or ".join(f"DataReferencia eq '{a}'" for a in anos) + ")")
+        u = ("https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$top=200"
+             "&$orderby=Data%20desc&$format=json&$select=Indicador,Data,DataReferencia,Mediana&$filter=" + urllib.parse.quote(filt))
+        V = json.loads(get(u))["value"]
+        if V:
+            def pega(ind, a):
+                x = next((v for v in V if v["Indicador"] == ind and v["DataReferencia"] == a), None)
+                return round(x["Mediana"], 2) if x else None
+            a, m, d = V[0]["Data"].split("-")
+            focus = {"data": f"{d}/{m}/{a}", "anos": anos,
+                     "linhas": [{"nome": n, "un": un, "v": [pega(i, a) for a in anos]} for i, n, un in FOCUS]}
+    except Exception as e:
+        falhas.append(f"Focus: {e}")
+    return {"itens": itens, "ptax": ptax, "focus": focus}
 
 
 def limpa(s: str) -> str:
@@ -140,6 +225,7 @@ def main() -> int:
                 cot.append(x)
         except Exception as e:
             falhas.append(f"{s[0]}: {e}")
+    ind = indicadores(falhas)
     for f in FEEDS:
         try:
             nots += feed(*f)
@@ -158,12 +244,12 @@ def main() -> int:
             por_cat[n["cat"]] = por_cat.get(n["cat"], 0) + 1
             final.append(n)
     agora = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3))).strftime("%d/%m/%Y %H:%M")
-    out = {"atualizado": agora, "cotacoes": cot, "noticias": final, "falhas": falhas}
+    out = {"atualizado": agora, "cotacoes": cot, "indicadores": ind, "noticias": final, "falhas": falhas}
     txt = json.dumps(out, ensure_ascii=False)
     if a.saida:
         open(a.saida, "w", encoding="utf-8", newline="\n").write(txt)
     if a.sql and (cot or final):
-        dados = json.dumps({k: out[k] for k in ("atualizado", "cotacoes", "noticias")}, ensure_ascii=False)
+        dados = json.dumps({k: out[k] for k in ("atualizado", "cotacoes", "indicadores", "noticias")}, ensure_ascii=False)
         tag = "$p" + secrets.token_hex(8) + "$"  # delimitador aleatório: o texto de terceiros não fecha a string
         while tag in dados:
             tag = "$p" + secrets.token_hex(8) + "$"

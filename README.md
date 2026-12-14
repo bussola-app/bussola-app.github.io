@@ -42,6 +42,9 @@ Usam o Claude: só funcionam com o app aberto no claude.ai.
 
 Valores e manchetes são informativos, com atraso; não são recomendação de investimento.
 
+## Indicadores do Banco Central
+O painel traz Selic, CDI, TJLP, IPCA, IGP-M e INCC (12 meses), PTAX de dólar, euro e libra e as projeções do Focus, das APIs públicas do Banco Central (SGS, PTAX e Expectativas). A Edge Function `painel` grava junto com as cotações; a calculadora de importação sugere a PTAX como câmbio.
+
 ## Relatórios (Word e PDF)
 - Toda resposta dos especialistas sai como relatório: resumo da solicitação, destaques, análise, gráficos quando há números, seções, tabela, recomendações, pontos a verificar e fontes.
 - `relatorio.js` monta o relatório na tela e gera o `.docx` e o PDF no próprio navegador, sem biblioteca externa e sem enviar dados a servidor.

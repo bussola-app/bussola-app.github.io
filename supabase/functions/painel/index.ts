@@ -56,6 +56,65 @@ async function acao(sim: string, nome: string, un: string) {
     serie: fech.slice(-22).map((x) => Math.round(x * 100) / 100), hora: hora(new Date((m.regularMarketTime || 0) * 1000)) };
 }
 
+/* ---------- indicadores do Banco Central (SGS, PTAX e Focus; APIs públicas, sem chave) ---------- */
+const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const refMes = (d: string) => { const [, m, a] = d.split("/"); return MES[+m - 1] + "/" + a; };
+const r2 = (v: number) => Math.round(v * 100) / 100;
+type Pt = { d: string; v: number };
+// o SGS aceita no máximo 20 em "ultimos": acima disso pede por data inicial
+const inicio = (meses: number) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - meses); return `01/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`; };
+async function sgs(c: number, n: number): Promise<Pt[]> {
+  const q = n <= 20 ? `/ultimos/${n}?formato=json` : `?formato=json&dataInicial=${inicio(n + 2)}`;
+  const j = JSON.parse(await get(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${c}/dados${q}`));
+  return j.map((x: { data: string; valor: string }) => ({ d: x.data, v: +x.valor })).slice(-n);
+}
+const acum = (L: Pt[]) => (L.reduce((p, x) => p * (1 + x.v / 100), 1) - 1) * 100;
+// juros: [código SGS, id, nome, tipo de referência]
+const JUROS: [number, string, string, string][] = [[432, "Selic", "Selic meta", "vigente"], [4389, "CDI", "CDI", "dia"], [256, "TJLP", "TJLP", "mes"]];
+// inflação mensal: acumulado de 12 meses calculado aqui; linha com os últimos 13 acumulados
+const INFL: [number, string, string][] = [[433, "IPCA", "IPCA"], [189, "IGP-M", "IGP-M"], [192, "INCC", "INCC (construção)"]];
+const PTAX: [string, string][] = [["USD", "Dólar PTAX"], ["EUR", "Euro PTAX"], ["GBP", "Libra PTAX"]];
+const FOCUS: [string, string, string][] = [["IPCA", "IPCA", "%"], ["Selic", "Selic no fim do ano", "% a.a."], ["Câmbio", "Dólar no fim do ano", "R$"], ["PIB Total", "PIB", "%"], ["IGP-M", "IGP-M", "%"]];
+const mdy = (d: Date) => fmt(d, { month: "2-digit" }) + "-" + fmt(d, { day: "2-digit" }) + "-" + fmt(d, { year: "numeric" });
+async function indicadores(falhas: string[]) {
+  const itens: unknown[] = [], ptax: unknown[] = [];
+  await Promise.all([
+    ...JUROS.map(async ([c, id, nome, t]) => {
+      try { const L = await sgs(c, 1), x = L[L.length - 1];
+        itens.push({ id, nome, grupo: "juros", valor: x.v, un: "% a.a.", ref: t === "vigente" ? "meta vigente" : t === "dia" ? x.d.slice(0, 5) : refMes(x.d) });
+      } catch (e) { falhas.push(`SGS ${c}: ${e}`); }
+    }),
+    ...INFL.map(async ([c, id, nome]) => {
+      try { const L = await sgs(c, 24), u = L[L.length - 1], serie: number[] = [];
+        for (let i = 12; i <= L.length; i++) serie.push(r2(acum(L.slice(i - 12, i))));
+        itens.push({ id, nome, grupo: "inflacao", valor: serie[serie.length - 1], un: "% em 12 meses", ref: refMes(u.d), mes: u.v, serie });
+      } catch (e) { falhas.push(`SGS ${c}: ${e}`); }
+    }),
+    ...PTAX.map(async ([m, nome]) => {
+      try { const ini = mdy(new Date(Date.now() - 10 * 864e5)), fim = mdy(new Date());
+        const j = JSON.parse(await get(`https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${m}'&@dataInicial='${ini}'&@dataFinalCotacao='${fim}'&$format=json`));
+        const f = (j.value as { tipoBoletim: string; cotacaoCompra: number; cotacaoVenda: number; dataHoraCotacao: string }[]).filter((x) => x.tipoBoletim === "Fechamento").pop();
+        if (f) { const [a, mm, d] = f.dataHoraCotacao.slice(0, 10).split("-"); ptax.push({ id: m, nome, compra: f.cotacaoCompra, venda: f.cotacaoVenda, ref: `${d}/${mm}/${a}` }); }
+      } catch (e) { falhas.push(`PTAX ${m}: ${e}`); }
+    }),
+  ]);
+  const ordem = [...JUROS.map((x) => x[1]), ...INFL.map((x) => x[1])];
+  itens.sort((a, b) => ordem.indexOf((a as { id: string }).id) - ordem.indexOf((b as { id: string }).id));
+  ptax.sort((a, b) => PTAX.findIndex((x) => x[0] === (a as { id: string }).id) - PTAX.findIndex((x) => x[0] === (b as { id: string }).id));
+  // Focus: medianas mais recentes para o ano corrente e o seguinte (a partir de novembro, os dois próximos)
+  let focus = null;
+  try {
+    const hoje = new Date(), y = +fmt(hoje, { year: "numeric" }) + (+fmt(hoje, { month: "numeric" }) >= 11 ? 1 : 0), anos = [String(y), String(y + 1)];
+    const filt = `(${FOCUS.map((f) => `Indicador eq '${f[0]}'`).join(" or ")}) and baseCalculo eq 0 and (${anos.map((a) => `DataReferencia eq '${a}'`).join(" or ")})`;
+    const j = JSON.parse(await get(`https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$top=200&$orderby=Data%20desc&$format=json&$select=Indicador,Data,DataReferencia,Mediana&$filter=${encodeURIComponent(filt)}`));
+    const V = j.value as { Indicador: string; Data: string; DataReferencia: string; Mediana: number }[];
+    const ult = V.length ? V[0].Data : "";
+    const pega = (ind: string, a: string) => { const x = V.find((v) => v.Indicador === ind && v.DataReferencia === a); return x ? r2(x.Mediana) : null; };
+    if (ult) { const [a, m, d] = ult.split("-"); focus = { data: `${d}/${m}/${a}`, anos, linhas: FOCUS.map(([ind, nome, un]) => ({ nome, un, v: anos.map((a) => pega(ind, a)) })) }; }
+  } catch (e) { falhas.push("Focus: " + e); }
+  return { itens, ptax, focus };
+}
+
 const ent: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const unesc = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (_, e) => e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : +e.slice(1)) : (ent[e.toLowerCase()] ?? `&${e};`));
 const txt = (v: unknown): string => v == null ? "" : typeof v === "object" ? txt((v as Record<string, unknown>)["#text"]) : String(v);
@@ -115,6 +174,7 @@ Deno.serve(async () => {
   }
   const acoes = await Promise.allSettled(ACOES.map((a) => acao(...a)));
   acoes.forEach((r, i) => r.status === "fulfilled" ? cot.push(r.value) : falhas.push(`${ACOES[i][0]}: ${r.reason}`));
+  const ind = await indicadores(falhas);
   const fs = await Promise.allSettled(FEEDS.map((f) => feed(...f)));
   const nots: { titulo: string; quando: string; cat: string }[] = [];
   fs.forEach((r, i) => r.status === "fulfilled" ? nots.push(...r.value) : falhas.push(`${FEEDS[i][0]}: ${r.reason}`));
@@ -128,9 +188,9 @@ Deno.serve(async () => {
   }
   if (!cot.length && !final.length) return resp({ ok: false, falhas }, 502);
   const dados = { atualizado: fmt(new Date(), { day: "2-digit", month: "2-digit", year: "numeric" }) + " " + fmt(new Date(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
-    cotacoes: cot, noticias: final };
+    cotacoes: cot, indicadores: ind, noticias: final };
   const w = await fetch(`${U}/rest/v1/app_painel?on_conflict=id`, { method: "POST", headers: { ...h, Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({ id: "atual", dados, atualizado_em: new Date().toISOString() }) });
   if (!w.ok) return resp({ ok: false, gravar: w.status, erro: await w.text() }, 500);
-  return resp({ ok: true, cotacoes: cot.length, noticias: final.length, porCat, falhas });
+  return resp({ ok: true, cotacoes: cot.length, indicadores: ind.itens.length, ptax: ind.ptax.length, focus: !!ind.focus, noticias: final.length, porCat, falhas });
 });

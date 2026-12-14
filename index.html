@@ -209,6 +209,8 @@ table.mem{width:100%;border-collapse:collapse;font-size:13.5px}
 .tick b{font-weight:600;color:#fff;margin:0 6px}
 @keyframes corre{to{transform:translateX(-50%)}}
 .alta{color:#5fd38d}.baixa{color:#ff8a8a}.neutro{color:var(--mut)}
+.ind .moe div{background:#0f3049}.ind em{color:var(--mut)!important;font-weight:500!important}
+.foc{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}.foc th,.foc td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}.foc th:first-child,.foc td:first-child{text-align:left}.foc th{color:var(--mut);font-weight:500}
 .mk{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:900px){.mk{grid-template-columns:minmax(0,1fr)}}
 .mkh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:14px}
@@ -396,6 +398,15 @@ const GLOSS={
  "Valor aduaneiro":"Base dos tributos de importação: mercadoria + frete + seguro até o porto de destino + capatazia, conforme o Incoterm.",
  "Capatazia":"Movimentação da carga no porto ou aeroporto de destino até o armazém. Entra no valor aduaneiro.",
  "Incoterm":"Regra internacional que define quem paga frete, seguro e riscos até cada ponto (ex.: EXW, FOB, CIF, DDP).",
+ "Selic":"Taxa básica de juros da economia, definida pelo Copom do Banco Central a cada 45 dias. Referência para empréstimos, aplicações e dívida pública.",
+ "CDI":"Taxa dos empréstimos de um dia entre bancos. Anda colada na Selic e é a referência de aplicações (\"100% do CDI\") e de muitas dívidas.",
+ "TJLP":"Taxa de Juros de Longo Prazo, usada em contratos antigos do BNDES. Fixada por trimestre.",
+ "IPCA":"Índice oficial de inflação (IBGE). Base da meta de inflação e de reajustes de contratos e salários.",
+ "IGP-M":"Índice Geral de Preços da FGV. Pesa muito atacado e câmbio; é comum em aluguéis e contratos antigos.",
+ "INCC":"Índice Nacional de Custo da Construção da FGV (série INCC-DI no Banco Central, código 192). Usado para reajustar obras, materiais e mão de obra da construção.",
+ "Acumulado 12 meses":"Soma composta das variações dos últimos 12 meses: mostra a inflação de um ano inteiro até o mês de referência.",
+ "PTAX":"Taxa de câmbio oficial calculada pelo Banco Central (média das consultas do dia). Serve de referência para contratos, balanços e conversões fiscais. Compra e venda são publicadas a cada dia útil.",
+ "Focus":"Pesquisa semanal do Banco Central com as projeções de cerca de 100 instituições para inflação, juros, câmbio e PIB. Mostramos a mediana.",
  "Câmbio fiscal":"Taxa de câmbio usada pela Receita para converter a fatura em reais na data do registro da declaração.",
  "Ex-tarifário":"Redução temporária do II para máquina (BK) ou equipamento de informática (BIT) sem produção nacional equivalente.",
  "BK/BIT":"Bens de capital (máquinas e equipamentos) / bens de informática e telecomunicações.",
@@ -536,6 +547,13 @@ function pintarPainel(p){
   const M=C.filter(c=>c.grupo==="moedas");
   const moe=M.length?`<p class="cotg">Moedas e cripto</p><div class="moe">${M.map(c=>`<div title="${esc(c.id)} · ${esc(c.hora||"")}"><small>${esc(c.nome)}${q(c.id==="BTCUSD"?"BTC":c.id)}</small><b>${esc(c.un+" ")}${esc(fmtV(c))}</b><em class="${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</em>${spark(c.serie)}</div>`).join("")}</div>`:"";
   $("mk-cot").innerHTML=(moe+grupo("bolsa","Bolsa"))||`<p class="sub">Sem cotações gravadas ainda.</p>`;
+  const I=p.indicadores||{},n2=v=>v==null?"—":v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const ink=s=>{if(!s||s.length<2)return"";const mn=Math.min(...s),mx=Math.max(...s),r=mx-mn||1;return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${s.map((v,i)=>`${(i/(s.length-1)*100).toFixed(1)},${(28-(v-mn)/r*26).toFixed(1)}`).join(" ")}" fill="none" stroke="#8fb8e0" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`};
+  const it=(I.itens||[]).map(c=>`<div><small>${esc(c.nome)}${q(c.id)}</small><b>${n2(c.valor)}%</b><em>${c.grupo==="juros"?"ao ano · "+esc(c.ref):"12 meses até "+esc(c.ref)+" · no mês "+n2(c.mes)+"%"}</em>${ink(c.serie)}</div>`).join("");
+  const pt=(I.ptax||[]).map(c=>`<div><small>${esc(c.nome)}${q("PTAX")}</small><b>R$ ${c.venda.toLocaleString("pt-BR",{minimumFractionDigits:4,maximumFractionDigits:4})}</b><em>venda · compra ${c.compra.toLocaleString("pt-BR",{minimumFractionDigits:4,maximumFractionDigits:4})} · ${esc(c.ref.slice(0,5))}</em></div>`).join("");
+  const F=I.focus,fo=F?`<p class="cotg">Projeções do mercado${q("Focus")} <small style="text-transform:none;letter-spacing:0">mediana de ${esc(F.data)}</small></p><table class="foc"><thead><tr><th>Indicador</th>${F.anos.map(a=>`<th>${esc(a)}</th>`).join("")}</tr></thead><tbody>${F.linhas.map(l=>`<tr><td>${esc(l.nome)}</td>${l.v.map(v=>`<td>${v==null?"—":(l.un==="R$"?"R$ ":"")+n2(v)+(l.un==="R$"?"":"%")}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
+  if($("mk-ind"))$("mk-ind").innerHTML=(it?`<p class="cotg">Juros e inflação</p><div class="moe">${it}</div>`:"")+(pt?`<p class="cotg">Câmbio oficial (Banco Central)</p><div class="moe">${pt}</div>`:"")+fo||`<p class="sub">Indicadores ainda não gravados; entram na próxima atualização.</p>`;
+  window.__painel=p;
   $("mk-at").textContent=p.atualizado?`Atualizado em ${p.atualizado}`:"";
   const lista=()=>{const L=N.filter(n=>n.cat===painelAba);
     $("mk-not").innerHTML=L.length?L.map(n=>`<li><small><i>${esc(n.fonte)}</i> · ${esc(quandoTxt(n.quando))}</small>${/^https:\/\//.test(n.link)?`<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.titulo)}</a>`:esc(n.titulo)}</li>`).join(""):`<li class="sub">Nenhuma manchete nesta seção agora.</li>`;
@@ -552,6 +570,13 @@ async function painelSupabase(msg){
     catch(e){msg("Não deu para ler o painel agora.")}};
   await ler();const id=setInterval(ler,5*60*1000);painelSub=()=>clearInterval(id);
 }
+/* dados do painel para outras telas (ex.: PTAX na calculadora de importação) */
+async function lerPainelDados(){
+  if(window.__painel)return window.__painel;
+  try{if(!window.claude||!claude.use){const r=await fetch(SB_URL+"/rest/v1/app_painel?id=eq.atual&select=dados",{headers:{apikey:SB_KEY}});const j=await r.json();return window.__painel=(j[0]&&j[0].dados)||null}
+    const db=await claude.use("db");if(!db)return null;
+    return await new Promise(res=>{let u=null;u=db.doc("painel/atual").onSnapshot(s=>{res(s.exists?(window.__painel=s.data()):null);setTimeout(()=>{try{u&&u()}catch(e){}},0)},()=>res(null))});
+  }catch(e){return null}}
 async function painel(){
   if(painelSub){try{painelSub()}catch(e){}painelSub=null}
   const msg=t=>{if($("mk-cot"))$("mk-cot").innerHTML=`<p class="sub">${esc(t)}</p>`};
@@ -562,6 +587,10 @@ async function painel(){
   }catch(e){clearTimeout(t);msg("Não deu para ler o painel agora.")}
 }
 const PAINEL=`<section class="blk" style="margin-top:0"><div class="mkh"><h2 class="sec" style="margin:0">Mercado e notícias</h2><small id="mk-at"></small></div>
+<section class="p ind" style="margin-bottom:16px"><h3>Indicadores do Banco Central</h3><div id="mk-ind"><p class="sub">Carregando…</p></div>
+  <p class="leg"><span>${dica("Acumulado 12 meses","12 meses: inflação acumulada")}</span><span>linha: últimos 13 meses</span><span>${dica("PTAX")}: câmbio oficial</span></p>
+  ${glossario(["Selic","CDI","TJLP","IPCA","IGP-M","INCC","Acumulado 12 meses","PTAX","Focus"])}
+  <p class="aviso">Fonte: Banco Central do Brasil (SGS: séries 432, 4389, 256, 433, 189 e 192; PTAX; Focus). Inflação de 12 meses calculada a partir das variações mensais. Atualizado de hora em hora em dias úteis.</p></section>
 <div class="mk">
   <section class="p"><h3>Cotações</h3><div id="mk-cot"><p class="sub">Carregando…</p></div>
     <p class="leg"><span>${dica("Variação","▲▼ variação do dia")}</span><span>${dica("Linha do mês","linha: últimos 30 dias")}</span><span>${dica("ON")} · ${dica("PN")}: tipos de ação</span><span>${dica("pts")}: pontos do índice</span></p>
@@ -751,7 +780,7 @@ T.importacao=()=>`
     <label>Modal<select id="modal"><option value="maritimo">Marítimo</option><option value="aereo">Aéreo</option><option value="rodoviario">Rodoviário</option></select></label>
     ${inp("adicoes","Adições da DI/DUIMP","1")}${inp("qtd","Quantidade (unidades)")}
   </div>
-  <p class="note" id="incomsg"></p>
+  <p class="note" id="incomsg"></p><p class="note" id="ptaxmsg"></p>
   <fieldset><legend>Alíquotas (%) · preenchidas pela NCM</legend>
   <div class="f"><label><span>Regras tributárias${q("Regras de 2027")}</span><select id="ano"><option value="2026">Até 31/12/2026: PIS/COFINS e IPI</option><option value="2027">A partir de 01/01/2027: CBS e IBS</option></select></label></div>
   <div class="f w3">
@@ -843,6 +872,13 @@ T.importacao.on=async()=>{
   $("reset").addEventListener("click",()=>{st=Object.assign({},D);put(st);escolher(st.ncm,true)});
   copiar($("cpm"),()=>(st.mem||[]).map(m=>m.map(x=>typeof x==="number"?String(x).replace(".",","):x).join("\t")).join("\n"));
   go();
+  /* PTAX do Banco Central (gravada no painel) como referência para o câmbio */
+  const ptaxSug=async()=>{const d=await lerPainelDados(),m={"US$":"USD","USD":"USD","€":"EUR","EUR":"EUR","£":"GBP","GBP":"GBP"}[($("moeda").value||"").trim().toUpperCase()]||null;
+    const x=d&&d.indicadores&&(d.indicadores.ptax||[]).find(c=>c.id===m);if(!$("ptaxmsg"))return;
+    if(!x){$("ptaxmsg").textContent="";return}
+    $("ptaxmsg").innerHTML=`${dica("PTAX","PTAX")} venda de ${esc(x.ref)}: <b>R$ ${x.venda.toLocaleString("pt-BR",{minimumFractionDigits:4,maximumFractionDigits:4})}</b> <button type="button" class="g" id="useptax" style="padding:2px 10px;min-height:0">Usar</button> · confira a taxa do Siscomex na data do registro.`;
+    $("useptax").onclick=()=>{$("cambio").value=x.venda;go()}};
+  ptaxSug();$("moeda").addEventListener("change",ptaxSug);
   /* tabelas oficiais */
   let b;try{b=await base()}catch(e){$("prog").textContent="Não deu para carregar as tabelas oficiais; preencha as alíquotas à mão.";return}
   $("prog").textContent="";
