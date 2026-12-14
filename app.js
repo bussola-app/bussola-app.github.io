@@ -178,16 +178,25 @@ function ligarRel(o,meta,bw,bp,msg){
 }
 /* fora do claude.ai: busca online na hora (função "busca" no Supabase: Câmara, Senado, Wikipédia, agências oficiais e notícias),
    com os trechos ranqueados por relevância; a resposta fica na própria tela da Bússola */
-async function buscaOnline(q){
+async function buscaOnline(q,a){
   const out=$("out"),btn=$("go");if(btn)btn.disabled=true;const t0=Date.now();
   const tk=()=>{out.innerHTML=`<span class="espera"><i></i>Pesquisando agora na internet (Câmara, Senado, agências oficiais, Wikipédia e notícias)… ${Math.round((Date.now()-t0)/1000)} s</span>`};tk();const iv=setInterval(tk,1000);
   try{
-    const r=await fetch(SB_URL+"/functions/v1/busca?q="+encodeURIComponent(q),{headers:{apikey:SB_KEY}});
+    const r=await fetch(SB_URL+"/functions/v1/busca?q="+encodeURIComponent(q)+(a?"&esp="+encodeURIComponent(a[1]+", especialista em "+a[2].split(":")[0]):""),{headers:{apikey:SB_KEY}});
     const d=await r.json();if(!r.ok)throw new Error(d&&d.erro||"HTTP "+r.status);
     out.textContent="";
     if(!d.trechos.length){out.textContent="Não achei nada nas fontes públicas consultadas agora. Tente outras palavras (ex.: o número da lei ou o assunto).";return null}
     const dt=x=>/^\d{4}-\d{2}-\d{2}/.test(x)?x.slice(8,10)+"/"+x.slice(5,7)+"/"+x.slice(0,4):x;
     const ok=d.fontes.filter(f=>f.ok),quando=new Date(d.consultado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
+    const R=d.redacao&&!d.redacao.erro&&d.redacao.resumo?d.redacao:null,A=x=>Array.isArray(x)?x:[];
+    const fontes=d.itens.slice(0,12).map((x,i)=>({nome:(R?"["+(i+1)+"] ":"")+x.fonte+" · "+x.titulo,url:x.url}));
+    const trechos={titulo:"Trechos encontrados agora",texto:d.trechos.map(t=>"- "+t.texto+" ["+t.fonte+(t.data?", "+dt(t.data):"")+"]").join("\n")};
+    if(R)return {titulo:q,resumo:R.resumo,
+      destaques:[{rotulo:"Consultado em",valor:quando},{rotulo:"Fontes que responderam",valor:ok.length+" de "+d.fontes.length},{rotulo:"Resultados",valor:String(d.itens.length)},{rotulo:"Redação",valor:"Gemini, só com as fontes"}],
+      analise:(R.analise||"")+"\n\nResposta redigida pelo Gemini apenas com o que foi achado agora nas fontes públicas; os números entre colchetes remetem às fontes no fim do relatório.",
+      secoes:[...A(R.secoes),trechos],
+      tabela:{titulo:"Resultados encontrados",colunas:["#","Fonte","Título","Data"],linhas:d.itens.slice(0,12).map((x,i)=>[String(i+1),x.fonte,x.titulo,dt(x.data)])},
+      graficos:[],recomendacoes:A(R.recomendacoes),verificar:A(R.verificar).length?R.verificar:["Texto final da norma no Planalto ou no DOU"],glossario:A(R.glossario),fontes};
     return {titulo:"Busca online: "+q,
       resumo:d.trechos.slice(0,2).map(t=>t.texto+" ("+t.fonte+(t.data?", "+dt(t.data):"")+")").join(" "),
       destaques:[{rotulo:"Consultado em",valor:quando},{rotulo:"Fontes que responderam",valor:ok.length+" de "+d.fontes.length},{rotulo:"Resultados",valor:String(d.itens.length)}],
@@ -203,7 +212,7 @@ async function buscaOnline(q){
 }
 async function relatorioIA(a,q,tarefa,tipo){
   $("res").innerHTML=`<div class="out" id="out"></div>`;
-  if(!sample)return await buscaOnline(q);
+  if(!sample)return await buscaOnline(q,a);
   const v=await pedir(persona(a)+"\n\nTarefa: "+tarefa+"\n\n"+FORMATO+"\n\nSolicitação: "+q,$("out"),$("go"),true);
   if(!v||typeof v!=="object"){if(v!==null)$("out").textContent="Não deu para montar o relatório; tente reformular.";return null}
   return v;

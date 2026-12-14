@@ -1,7 +1,7 @@
 // Busca online do app Bússola (site público, sem o Claude).
 // Consulta na hora fontes públicas e abertas (Câmara, Senado, Wikipédia, agências oficiais e GDELT),
 // quebra os textos em frases e ranqueia por relevância (BM25 com bônus de data) para montar a resposta.
-// Só lê: não grava nada, não usa chave e só chama os endereços fixos abaixo.
+// Só lê: não grava nada e só chama os endereços fixos abaixo; a chave do Gemini (opcional) fica no cofre de segredos do Supabase.
 import { XMLParser } from "npm:fast-xml-parser@4.5.0";
 
 const UA = { "User-Agent": "Mozilla/5.0 (bussola-busca)", Accept: "application/json, application/xml, text/xml, */*" };
@@ -108,12 +108,53 @@ function ranquear(itens: Item[], kw: string[], recente: boolean) {
   return { trechos, itens: relev.sort((a, b) => b.s - a.s).map((x) => x.it) };
 }
 
+/* redação pelo Gemini (opcional): só liga se o segredo GEMINI_API_KEY existir no Supabase.
+   O modelo recebe apenas a pergunta e os trechos achados agora, e deve responder só com base neles. */
+const chave = () => Deno.env.get("GEMINI_API_KEY") || "";
+const MODELOS = [Deno.env.get("GEMINI_MODEL") || "", "gemini-flash-latest", "gemini-2.5-flash"].filter(Boolean);
+const usos = new Map<string, number[]>();
+function limite(ip: string) { // até 30 redações por hora por endereço, para não esgotar a cota gratuita
+  const agora = Date.now(), l = (usos.get(ip) || []).filter((t) => agora - t < 3600e3);
+  if (l.length >= 30) return false;
+  l.push(agora); usos.set(ip, l); if (usos.size > 2000) usos.clear(); return true;
+}
+async function redigir(q: string, esp: string, itens: Item[], trechos: { texto: string; fonte: string; url: string; data: string }[]) {
+  const base = itens.slice(0, 12).map((x, i) => `[${i + 1}] ${x.fonte} · ${x.titulo} · ${x.data}\n${x.texto.slice(0, 700)}`).join("\n\n");
+  const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "long" }).format(new Date());
+  const prompt = `Hoje é ${hoje}. Você é ${esp || "o especialista"} da Bússola, que atende gestores de empresas brasileiras. ` +
+    `Responda à pergunta em português do Brasil, curto e direto, USANDO SÓ as fontes abaixo, que foram buscadas agora na internet. ` +
+    `Cite as fontes pelo número entre colchetes, ex.: [2]. Se as fontes não bastarem para responder, diga isso com clareza e o que falta. ` +
+    `Não invente número de lei, artigo, data ou valor. Diferencie proposta (PEC, PL em tramitação) de norma já em vigor.\n\n` +
+    `Pergunta: ${q}\n\nFontes:\n${base}\n\n` +
+    `Responda só com JSON: {"resumo":"2 a 4 frases com a resposta direta","analise":"2 ou 3 parágrafos separados por \\n\\n",` +
+    `"secoes":[{"titulo":"...","texto":"parágrafos; listas com '- ' no início da linha"}],"recomendacoes":["ação objetiva"],` +
+    `"verificar":["o que conferir na fonte oficial"],"glossario":[{"termo":"sigla","significado":"explicação simples"}]}`;
+  for (const m of MODELOS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+        method: "POST", signal: AbortSignal.timeout(40000),
+        headers: { "Content-Type": "application/json", "x-goog-api-key": chave() },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json" } }),
+      });
+      if (r.status === 404) continue; // modelo trocado de nome: tenta o próximo
+      if (!r.ok) return { erro: "Gemini HTTP " + r.status };
+      const j = await r.json();
+      const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+      const v = JSON.parse(t.replace(/^```(json)?|```$/g, "").trim());
+      return { modelo: m, ...v };
+    } catch (e) { return { erro: String(e).slice(0, 120) }; }
+  }
+  return { erro: "modelo do Gemini não encontrado" };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  const q = (new URL(req.url).searchParams.get("q") || "").trim().slice(0, 200);
+  const U = new URL(req.url), q = (U.searchParams.get("q") || "").trim().slice(0, 300);
+  const esp = (U.searchParams.get("esp") || "").slice(0, 120), querTexto = U.searchParams.get("redigir") !== "0";
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "?";
   const json = (v: unknown, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
   if (q.length < 3) return json({ erro: "Escreva a pergunta." }, 400);
-  const ck = sem(q), c = cache.get(ck);
+  const ck = sem(q) + "|" + sem(esp) + "|" + querTexto, c = cache.get(ck);
   if (c && Date.now() - c.t < TTL) return json(c.v);
 
   const qs = sem(q);
@@ -139,8 +180,12 @@ Deno.serve(async (req) => {
     const sel = [...ord.filter((x) => x.tipo === "proposicao").slice(0, 4), ...ord.filter((x) => x.tipo !== "proposicao").slice(0, 2)];
     return { itens: ord, trechos: sel.map((x) => ({ texto: (x.titulo + ": " + x.texto).slice(0, 400), fonte: x.fonte, url: x.url, data: x.data })) };
   })();
-  const v = { pergunta: q, consultado_em: new Date().toISOString(), sigla: sig, recente, trechos: rk.trechos, itens: rk.itens.slice(0, 20), fontes: status };
-  cache.set(ck, { t: Date.now(), v });
+  const its = rk.itens.slice(0, 20);
+  let redacao: unknown = null;
+  if (querTexto && chave() && its.length) redacao = limite(ip) ? await redigir(q, esp, its, rk.trechos) : { erro: "limite de respostas redigidas por hora" };
+  const v = { pergunta: q, consultado_em: new Date().toISOString(), sigla: sig, recente, trechos: rk.trechos, itens: its, fontes: status,
+    gemini: chave() ? "ligado" : "sem chave", redacao };
+  if (!(redacao && (redacao as any).erro)) cache.set(ck, { t: Date.now(), v });
   if (cache.size > 300) cache.delete(cache.keys().next().value!);
   return json(v);
 });
