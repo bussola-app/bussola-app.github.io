@@ -3,7 +3,7 @@ create schema if not exists privado;
 revoke all on schema privado from public, anon, authenticated;
 
 -- Recarrega a base de comex a partir do dados-comex.json publicado no GitHub (só o dono do banco roda)
-create or replace function privado.comex_carregar(url text default 'https://raw.githubusercontent.com/cesartrebil/empresa-especialistas/main/dados-comex.json')
+create or replace function privado.comex_carregar(url text default 'https://raw.githubusercontent.com/bussola-app/bussola-app.github.io/main/dados-comex.json')
 returns text
 language plpgsql
 set search_path = ''
@@ -13,8 +13,8 @@ declare
   d jsonb;
   n_arv int; n_it int;
 begin
-  if url !~ '^https://(raw\.githubusercontent\.com/cesartrebil/empresa-especialistas/|cesartrebil\.github\.io/empresa-especialistas/)' then
-    raise exception 'URL fora do repositório empresa-especialistas: %', url;
+  if url !~ '^https://(raw\.githubusercontent\.com/bussola-app/bussola-app\.github\.io/|bussola-app\.github\.io/)' then
+    raise exception 'URL fora do repositório do Bússola: %', url;
   end if;
   r := extensions.http_get(url);
   if r.status <> 200 then raise exception 'HTTP % ao baixar %', r.status, url; end if;

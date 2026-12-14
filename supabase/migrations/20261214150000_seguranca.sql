@@ -30,7 +30,7 @@ grant execute on function public.comex_base() to anon, authenticated;
 
 -- 3) A extensão http vem com EXECUTE para PUBLIC dado pelo supabase_admin (não dá para revogar como postgres).
 --    Ela passa a existir só durante a carga: a função cria, baixa o arquivo e remove.
-create or replace function privado.comex_carregar(url text default 'https://raw.githubusercontent.com/cesartrebil/empresa-especialistas/main/dados-comex.json')
+create or replace function privado.comex_carregar(url text default 'https://raw.githubusercontent.com/bussola-app/bussola-app.github.io/main/dados-comex.json')
 returns text
 language plpgsql
 set search_path = ''
@@ -40,8 +40,8 @@ declare
   d jsonb;
   n_arv int; n_it int;
 begin
-  if url !~ '^https://(raw\.githubusercontent\.com/cesartrebil/empresa-especialistas/|cesartrebil\.github\.io/empresa-especialistas/)' then
-    raise exception 'URL fora do repositório empresa-especialistas: %', url;
+  if url !~ '^https://(raw\.githubusercontent\.com/bussola-app/bussola-app\.github\.io/|bussola-app\.github\.io/)' then
+    raise exception 'URL fora do repositório do Bússola: %', url;
   end if;
   execute 'create extension if not exists http with schema extensions';
   begin

@@ -1,9 +1,9 @@
-// Painel de cotações e manchetes do app Empresa de especialistas.
+// Painel de cotações e manchetes do app Bússola.
 // Roda no Supabase (Edge Function), chamado de hora em hora pelo pg_cron do próprio projeto:
 // não depende de nenhum computador ou do Claude aberto. Mesma lógica de scripts/painel-mercado.py.
 import { XMLParser } from "npm:fast-xml-parser@4.5.0";
 
-const UA = { "User-Agent": "Mozilla/5.0 (painel-mercado; empresa-especialistas)" };
+const UA = { "User-Agent": "Mozilla/5.0 (painel-mercado; bussola)" };
 const ACOES: [string, string, string][] = [["^BVSP", "Ibovespa", "pts"], ["PETR4.SA", "Petrobras PN", "R$"], ["VALE3.SA", "Vale ON", "R$"],
   ["ITUB4.SA", "Itaú PN", "R$"], ["BBAS3.SA", "Banco do Brasil ON", "R$"], ["WEGE3.SA", "WEG ON", "R$"],
   ["GGBR4.SA", "Gerdau PN", "R$"], ["USIM5.SA", "Usiminas PNA", "R$"], ["^GSPC", "S&P 500", "pts"]];

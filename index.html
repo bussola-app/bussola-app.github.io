@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Empresa de especialistas</title>
-<meta name="claude:search" content="Aplicativo de uma empresa de especialistas com painel de cotações (dólar, euro, bitcoin, bolsa) e manchetes de reforma tributária, jurídico e mercado: a recepção pergunta o que a pessoa busca, entende o pedido e abre o módulo certo, com o especialista certo. Módulos de ferramentas e calculadoras, legislação, desenho de processo, documentos, consultoria e diretório da equipe. Parece um portal de atendimento corporativo com busca no centro.">
+<title>Bússola</title>
+<meta name="claude:search" content="Bússola: aplicativo de uma equipe de especialistas com painel de cotações (dólar, euro, bitcoin, bolsa) e manchetes de reforma tributária, jurídico e mercado: a recepção pergunta o que a pessoa busca, entende o pedido e abre o módulo certo, com o especialista certo. Módulos de ferramentas e calculadoras, legislação, desenho de processo, documentos, consultoria e diretório da equipe. Parece um portal de atendimento corporativo com busca no centro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -241,7 +241,7 @@ table.mem{width:100%;border-collapse:collapse;font-size:13.5px}
 </head>
 <body>
 <header><div class="in">
-  <a class="logo" href="#inicio">Empresa de especialistas</a>
+  <a class="logo" href="#inicio">Bússola</a>
   <nav id="nav" aria-label="Módulos"></nav>
   <button id="inst" hidden>Instalar no computador</button>
 </div></header>
@@ -353,7 +353,7 @@ const V={};
 V.atendimento=()=>`
 <section class="hero"><div class="in">
   <p class="kick">Atendimento</p>
-  <h1>Bem-vindo à <em>empresa de especialistas.</em> O que você busca?</h1>
+  <h1>Bem-vindo à <em>Bússola.</em> O que você busca?</h1>
   <p>Descreva a demanda. A recepção identifica a área, aciona o especialista responsável e abre o módulo adequado.</p>
   <form class="busca" id="fb"><textarea id="bq" rows="2" placeholder="Ex.: quanto custa importar uma ponte rolante da China?" aria-label="O que você busca?"></textarea><button id="bgo">Buscar</button></form>
   <p class="sugt">Exemplos</p><div class="sug" id="bs"></div>
@@ -531,7 +531,7 @@ const REG={"real-ind":["Lucro Real, indústria",1,1,1],"real-com":["Lucro Real, 
 const inp=(id,n,step="any",t="number")=>`<label>${n}<input id="${id}" type="${t}" step="${step}"></label>`;
 let BASE=null,carregando=null;
 /* cache da base de comex no navegador (IndexedDB), pela versão gravada no banco; falha em silêncio */
-const cacheDB=()=>new Promise((ok,er)=>{const r=indexedDB.open("empresa-especialistas",1);r.onupgradeneeded=()=>r.result.createObjectStore("comex");r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)});
+const cacheDB=()=>new Promise((ok,er)=>{const r=indexedDB.open("bussola",1);r.onupgradeneeded=()=>r.result.createObjectStore("comex");r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)});
 async function cacheLer(ver){try{const db=await cacheDB();return await new Promise(ok=>{const g=db.transaction("comex").objectStore("comex").get("base");g.onsuccess=()=>ok(g.result&&g.result.ver===ver?g.result.base:null);g.onerror=()=>ok(null)})}catch(e){return null}}
 async function cacheGravar(ver,base){try{const db=await cacheDB();db.transaction("comex","readwrite").objectStore("comex").put({ver,base},"base")}catch(e){}}
 async function base(){

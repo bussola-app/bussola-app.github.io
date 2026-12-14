@@ -1,15 +1,15 @@
-# Empresa de especialistas
+# Bússola
 
 App da equipe de especialistas (finanças, controladoria, fiscal, comex, custos, jurídico e outras áreas): apresentação, recepção, abas de especialistas, módulos e calculadora de importação com NCM, TEC, listas Gecex e TIPI.
 
-- **Página:** https://cesartrebil.github.io/empresa-especialistas/
+- **Página:** https://bussola-app.github.io/
 - **No Claude** (com respostas dos especialistas): https://claude.ai/artifact/X7CfXBf4qaxJYAnXJ25gwp
 
 ## Onde fica cada coisa
 | O quê | Onde |
 |---|---|
 | Código do app | `index.html` (este repositório, publicado pelo GitHub Pages) |
-| Projeto Supabase | `empresa-especialistas` (ref `dixxgbxftmqfvuhilciy`, São Paulo), só deste app |
+| Projeto Supabase | ref `dixxgbxftmqfvuhilciy`, São Paulo), só deste app |
 | Base de comex | Supabase: `ncm_arvore`, `ncm_itens`, `comex_fontes` (lida por `rpc/comex_base`) |
 | Painel de cotações e notícias | Supabase: `app_painel`, gravado pela Edge Function `painel` (agendada no pg_cron) |
 | Estrutura do banco | `supabase/migrations/` |
