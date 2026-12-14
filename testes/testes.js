@@ -119,6 +119,26 @@
     igual("Crédito", "Voltar ao padrão", +tw().querySelector("#pw4").value, 15);
     if (antes === null) A.localStorage.removeItem("credito.politica"); else A.localStorage.setItem("credito.politica", antes);
   });
+  await teste("Demonstrações", "Ler balanço e DRE (Excel e PDF)", async () => {
+    const arq = async n => new A.File([await (await fetch("arquivos/" + n)).blob()], n);
+    const X = A.DEM.extrair(await A.DEM.ler(await arq("demonstracoes-exemplo.xlsx")), 0).campos;
+    igual("Demonstrações", "Excel: receita líquida", X.cr && X.cr.v, 12000000); igual("Demonstrações", "Excel: patrimônio líquido", X.cpl && X.cpl.v, 4000000);
+    igual("Demonstrações", "Excel: dívida (circulante + não circulante)", X.cd && X.cd.v, 2000000); igual("Demonstrações", "Excel: ativo total", X.cat && X.cat.v, 9000000);
+    const X2 = A.DEM.extrair(await A.DEM.ler(await arq("demonstracoes-exemplo.xlsx")), 1).campos;
+    igual("Demonstrações", "Excel, 2ª coluna: receita de 2024", X2.cr && X2.cr.v, 10000000);
+    const Pd = A.DEM.extrair(await A.DEM.ler(await arq("demonstracoes-exemplo.pdf")), 0), C = Pd.campos;
+    igual("Demonstrações", "PDF: unidade em milhares detectada", Pd.unidade, 1000);
+    igual("Demonstrações", "PDF: receita líquida", C.cr && C.cr.v, 30000000); igual("Demonstrações", "PDF: EBITDA = EBIT + depreciação (coluna de nota ignorada)", C.ce && C.ce.v, 4750000);
+    igual("Demonstrações", "PDF: lucro líquido", C.cl && C.cl.v, 2150000); igual("Demonstrações", "PDF: PL (sem confundir com passivo + PL)", C.cpl && C.cpl.v, 10700000);
+    igual("Demonstrações", "PDF: passivo circulante", C.cpc && C.cpc.v, 6100000); igual("Demonstrações", "PDF: caixa", C.cx && C.cx.v, 1200000);
+    igual("Demonstrações", "PDF: dívida bancária", C.cd && C.cd.v, 5200000);
+    // pela tela: anexar o PDF na análise de crédito
+    await ferramenta("credito"); const inp = tw().querySelector("#cdf"), dt = new A.DataTransfer(); dt.items.add(await arq("demonstracoes-exemplo.pdf")); inp.files = dt.files;
+    inp.dispatchEvent(new A.Event("change", { bubbles: true }));
+    for (let i = 0; i < 50 && !/lidas/.test(tw().querySelector("#cdm").textContent); i++) await W(100);
+    igual("Demonstrações", "Tela: anexo preenche a receita", +tw().querySelector("#cr").value, 30000000);
+    contem("Demonstrações", "Tela: mostra a linha usada", tw().querySelector("#cdr").textContent, "Total do patrimônio líquido");
+  });
   await teste("Crédito", "Usar a Análise do balancete", async () => {
     const t = await ferramenta("balancete"); t.querySelector("#bex").click(); await W(300);
     await ferramenta("credito"); tw().querySelector("#cbal").click(); await W(100);

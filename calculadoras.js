@@ -387,10 +387,15 @@
     id: "credito", rotulo: "Análise de crédito de cliente: rating e limite · Tiago",
     html: () => `<section class="p"><h3>Análise de crédito de cliente</h3>
       <div class="f"><label><span>Cliente</span><input id="cn" type="text" value="Cliente Exemplo S.A."></label>${inp("cs", "Limite solicitado (R$)", 600000)}${inp("cp", "Prazo de pagamento (dias)", 60)}${inp("cv", "Compras previstas por mês (R$)", 250000)}</div>
-      <fieldset><legend>Demonstrações do cliente (último ano) <button type="button" class="g" id="cbal" style="padding:2px 10px;min-height:0">Usar a Análise do balancete</button></legend><div class="f w3">
+      <fieldset><legend>Demonstrações do cliente (último ano)</legend>
+        <div class="f" data-nohist><label><span>Anexar balanço e DRE (Excel, CSV ou PDF com texto; pode ser mais de um arquivo)</span><input id="cdf" type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" multiple></label>
+          <label><span>Coluna de valores</span><select id="cdcol"><option value="0">1ª coluna (em geral, o ano mais recente)</option><option value="1">2ª coluna (ano anterior)</option></select></label>
+          <label><span>Unidade dos valores</span><select id="cdun"><option value="auto">Detectar no arquivo</option><option value="1">Reais</option><option value="1000">Milhares de reais (R$ mil)</option><option value="1000000">Milhões de reais</option></select></label></div>
+        <div class="relbar" style="margin:6px 0 10px"><button type="button" class="g" id="cbal">Usar a Análise do balancete</button><small id="cdm">Nada é enviado: o arquivo é lido só no navegador.</small></div><div id="cdr"></div>
+        <div class="f w3">
         ${inp("cr", "Receita líquida anual (R$)", 24000000)}${inp("ce", "EBITDA anual (R$)", 3200000)}${inp("cl", "Lucro líquido anual (R$)", 1300000)}
         ${inp("cpl", "Patrimônio líquido (R$)", 7000000)}${inp("cac", "Ativo circulante (R$)", 9000000)}${inp("cpc", "Passivo circulante (R$)", 5500000)}
-        ${inp("cd", "Dívida bancária total (R$)", 4500000)}${inp("cx", "Caixa e aplicações (R$)", 900000)}${inp("cat", "Ativo total (R$)", 16000000)}</div><p class="note" id="cbalm"></p></fieldset>
+        ${inp("cd", "Dívida bancária total (R$)", 4500000)}${inp("cx", "Caixa e aplicações (R$)", 900000)}${inp("cat", "Ativo total (R$)", 16000000)}</div></fieldset>
       <fieldset><legend>Cadastro e comportamento</legend><div class="f w3">
         ${inp("ca", "Anos de atividade", 12)}${inp("cb", "Score de bureau (0 a 1000; vazio se não tiver)", 720)}${inp("cat2", "Atraso médio conosco (dias; vazio se cliente novo)", 3)}
         ${SEL("cre", "Restrições (protestos, negativação, ações)", [["nao", "Nenhuma"], ["poucas", "Poucas e pequenas"], ["relevantes", "Relevantes"]], "nao")}
@@ -469,12 +474,32 @@
     on() {
       const go = () => this.pintar();
       lerPainelDados().then(d => { if (!$("co")) return; const c = d && d.indicadores && (d.indicadores.itens || []).find(x => x.id === "CDI"); if (c) cdiAtual = c.valor; go(); });
+      let demRows = null, demNome = "";
+      const aplicarDem = () => {
+        if (!demRows) return;
+        const r = DEM.extrair(demRows, +$("cdcol").value), un = $("cdun").value, fator = un === "auto" ? 1 : +un / r.unidade, C = r.campos;
+        const nomes = { cr: "Receita líquida", ce: "EBITDA", cl: "Lucro líquido", cpl: "Patrimônio líquido", cac: "Ativo circulante", cpc: "Passivo circulante", cd: "Dívida bancária", cx: "Caixa", cat: "Ativo total" };
+        const linhas = Object.entries(nomes).map(([id, n]) => { const c = C[id]; if (c) $(id).value = Math.round(c.v * fator);
+          return `<tr><td>${n}</td><td>${c ? esc(c.de) : "<i>não encontrada: digite</i>"}</td><td>${c ? brl(Math.round(c.v * fator)) : "—"}</td></tr>`; });
+        const ach = Object.keys(C).length, uTxt = { 1: "reais", 1000: "milhares de reais", 1000000: "milhões de reais" }[un === "auto" ? r.unidade : +un];
+        $("cdr").innerHTML = `<div class="scroll"><table class="mem"><thead><tr><th>Campo</th><th>Linha usada no arquivo</th><th>Valor</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>
+          <p class="note">${ach} de 9 campos preenchidos a partir de ${esc(demNome)} · valores em ${uTxt}${un === "auto" ? " (detectado)" : ""}. Confira cada linha; os campos continuam editáveis abaixo.${r.nota.map(n => " " + esc(n)).join("")}</p>`;
+        $("cdm").textContent = ach ? "Demonstrações lidas." : "Não reconheci as linhas. Confira se o arquivo tem os nomes das contas (ex.: Receita líquida, Patrimônio líquido).";
+        go();
+      };
+      $("cdf").addEventListener("change", async e => {
+        const fs = [...e.target.files]; if (!fs.length) return; $("cdm").textContent = "Lendo " + (fs.length > 1 ? fs.length + " arquivos" : fs[0].name) + "…";
+        try { demRows = []; for (const f of fs) demRows.push(...await DEM.ler(f)); demNome = fs.map(f => f.name).join(", "); aplicarDem(); }
+        catch (err) { demRows = null; $("cdm").textContent = (err && err.message) || "Não deu para abrir o arquivo."; }
+        e.target.value = "";
+      });
+      $("cdcol").addEventListener("change", aplicarDem); $("cdun").addEventListener("change", aplicarDem);
       $("cbal").onclick = () => { const u = window.BAL && BAL.ultimo && BAL.ultimo();
-        if (!u) { $("cbalm").textContent = "Abra antes a Análise do balancete com o balancete do cliente."; return; }
+        if (!u) { $("cdm").textContent = "Abra antes a Análise do balancete com o balancete do cliente."; return; }
         const { G, T, R, an } = u.m, set = (id, v) => { $(id).value = Math.round(v); };
         set("cr", R.RL * an); set("ce", R.EBITDA * an); set("cl", R.LL * an); set("cpl", R.PLf); set("cac", G.AC); set("cpc", G.PC); set("cd", T.divida); set("cx", T.caixa); set("cat", R.AT);
         if (u.empresa) $("cn").value = u.empresa.split(" · ")[0];
-        $("cbalm").textContent = `Números trazidos da Análise do balancete${u.empresa ? " (" + u.empresa + ")" : ""}${an !== 1 ? ", anualizados" : ""}.`; go(); };
+        $("cdm").textContent = `Números trazidos da Análise do balancete${u.empresa ? " (" + u.empresa + ")" : ""}${an !== 1 ? ", anualizados" : ""}.`; go(); };
       for (const e of document.querySelectorAll("#tw input, #tw select")) e.addEventListener("input", go);
       const pesos = () => { const t = [0, 1, 2, 3, 4].reduce((a, i) => a + Math.max(0, P("pw" + i, 0)), 0); $("pwm").textContent = Math.round(t) === 100 ? "Pesos somam 100." : `Pesos somam ${num(t, 0)}: a nota é ajustada para a escala de 0 a 100.`; };
       $("cpol").addEventListener("input", pesos); pesos();
