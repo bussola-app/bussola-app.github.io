@@ -203,6 +203,37 @@
     const ant = tw().querySelector("#co .big").textContent;
     ok("Executivo", "Sem trava: rating B com as demonstrações de exemplo", /Rating [AB]/.test(ant), ant);
   });
+  await teste("Escalas", "Fim da 6x1: escala, folgas e relatório", async () => {
+    await ferramenta("escalas"); await W(200);
+    const E = A.ESCALAS, k = [...tw().querySelectorAll("#eo .kpi b")].map(x => x.textContent);
+    igual("Escalas", "Exemplo: 7 pessoas hoje → 8 na 5x2 de 42h", k[0], "7 → 8");
+    contem("Escalas", "Salário-hora com divisor 210 (2.500 / 210)", k[3], "R$ 11,90");
+    const r = E.ler(), C = E.conferir(r, E.grade);
+    ok("Escalas", "Escala automática cobre todos os dias", C.falta === 0, JSON.stringify(C.dia.map(d => d.esc)));
+    ok("Escalas", "Escala automática: todos com 2 folgas, até 42h e domingo a cada 3 semanas", C.comProb === 0, JSON.stringify(C.pessoas.map(p => p.prob)));
+    ok("Escalas", "Avisa jornada diária de 8h24 (acima de 8h)", C.alertas.some(a => /8h24/.test(a)));
+    // clicar: P1 trabalha numa folga da semana 1 → fica com 1 folga
+    const i = E.grade[0].slice(0, 7).indexOf("F"); tw().querySelector(`.ec[data-p="0"][data-i="${i}"]`).click();
+    const pr = E.conferir(E.ler(), E.grade).pessoas[0].prob.join("; ");
+    ok("Escalas", "Clique numa folga: a pessoa sai da regra (passa de 42h e fica com 1 folga)", /acima de 42h/.test(pr) && /menos de 2 folga/.test(pr), pr);
+    contem("Escalas", "A tela marca a pessoa com ⚠", tw().querySelector("#egt tbody tr").textContent, "⚠");
+    tw().querySelector("#egen").click();
+    ok("Escalas", "Gerar de novo volta a ficar dentro da regra", E.conferir(E.ler(), E.grade).comProb === 0);
+    campo("enw", "6x1-44"); const c6 = E.conferir(E.ler(), E.grade);
+    ok("Escalas", "6x1 na 1ª etapa: avisa que deixa de ser permitida e acusa folgas", c6.alertas.some(a => /6x1 deixa/.test(a)) && c6.comProb > 0);
+    campo("enw", "12x36"); const c12 = E.conferir(E.ler(), E.grade);
+    ok("Escalas", "12x36: sem plantões seguidos e média dentro de 42h", c12.comProb === 0, JSON.stringify(c12.pessoas.map(p => p.prob)));
+    campo("enw", "5x2-40"); campo("erg", "e2"); const r40 = E.ler(), c40 = E.conferir(r40, E.grade);
+    igual("Escalas", "2ª etapa: divisor 200", r40.divNovo, 200); ok("Escalas", "5x2 de 8h na 2ª etapa: sem aviso de jornada diária", !c40.alertas.some(a => /passa de 8h/.test(a)));
+    const o = A.Rel.normalizar(E.rel());
+    igual("Escalas", "Relatório: começa pelo resumo executivo", o.secoes[0].titulo, "Resumo executivo");
+    ok("Escalas", "Relatório: 2 gráficos e 2 tabelas", o.graficos.length === 2 && o.tabelas.length === 2);
+    await ferramenta("folha"); campo("fs", 8000);
+    contem("Escalas", "Folha mostra o salário-hora com 42h (8.000 / 210)", tw().querySelector("#fo").textContent, "R$ 38,10");
+    const of = A.Rel.normalizar(A.CALC._t.fol.rel());
+    igual("Escalas", "Folha: relatório com resumo executivo", of.secoes[0].titulo, "Resumo executivo");
+    ok("Escalas", "Folha: tabela do salário-hora com a nova jornada", of.tabelas.some(t => /nova jornada/.test(t.titulo)));
+  });
   await teste("Crédito", "Usar a Análise do balancete", async () => {
     const t = await ferramenta("balancete"); t.querySelector("#bex").click(); await W(300);
     await ferramenta("credito"); tw().querySelector("#cbal").click(); await W(100);

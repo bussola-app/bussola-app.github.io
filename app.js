@@ -36,7 +36,7 @@ const IC={
  especialistas:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="13" cy="13" r="5"/><circle cx="27" cy="13" r="5" fill="#f4b41a" stroke="none"/><path d="M4 34c1-7 5-10 9-10s8 3 9 10M18 34c1-7 5-10 9-10s8 3 9 10"/></svg>'
 };
 const MOD=[
- ["ferramentas","Ferramentas","Calculadoras prontas: importação, frete, balancete, análise de crédito, empréstimo (CET), investimento, preço, folha e rescisão."],
+ ["ferramentas","Ferramentas","Calculadoras prontas: importação, frete, balancete, análise de crédito, empréstimo (CET), investimento, preço, folha, escalas e folgas (fim da 6x1) e rescisão."],
  ["legislacao","Legislação","O que a lei diz, o artigo e o link da fonte oficial."],
  ["processos","Desenho de processo","Raias, etapas, sistemas e controles de um processo."],
  ["documentos","Documentos","Rascunho de contrato, política, parecer ou e-mail."],

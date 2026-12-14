@@ -253,11 +253,23 @@
     pintar() {
       const r = this.calc(); if (r.b <= 0) { $("fo").innerHTML = `<p class="sub">Informe o salário.</p>`; return; }
       const t = this.tabela(r);
-      $("fo").innerHTML = `<div class="kpi"><div><span>Salário líquido</span><b>${brl(r.liq)}</b></div><div><span>Custo total por mês</span><b>${brl(r.total)}</b></div><div><span>Custo por hora</span><b>${brl(r.total / r.h)}</b></div><div><span>Custo sobre o salário</span><b>${pc(r.total / r.b - 1, 1)}</b></div></div>${T3(t[0], t.slice(1))}`;
+      const h6 = [220, 210, 200].map(dv => [dv, r.b / dv]);
+      $("fo").innerHTML = `<div class="kpi"><div><span>Salário líquido</span><b>${brl(r.liq)}</b></div><div><span>Custo total por mês</span><b>${brl(r.total)}</b></div><div><span>Custo por hora</span><b>${brl(r.total / r.h)}</b></div><div><span>Custo sobre o salário</span><b>${pc(r.total / r.b - 1, 1)}</b></div></div>${T3(t[0], t.slice(1))}
+        <h4 style="margin:14px 0 6px">Fim da escala 6x1 (EC 141/2026): o salário não muda, a hora fica mais cara</h4>${T3(this.seis(r)[0], this.seis(r).slice(1))}
+        <p class="note">Até 42h por semana a partir de 16/12/2026 e até 40h cerca de um ano depois [VERIFICAR as datas no DOU]. <button type="button" class="g" id="f6x1" style="padding:2px 10px;min-height:0">Simular escalas e folgas</button></p>`;
+      const b6 = $("f6x1"); if (b6) b6.onclick = () => { const x = document.querySelector('[data-t="escalas"]'); if (x) x.click(); };
     },
+    seis(r) { return [["Jornada semanal", "Divisor", "Salário-hora", "Hora extra 50%", "Hora extra 100%", "Variação da hora"], ...[[44, 220, "hoje"], [42, 210, "1ª etapa da EC 141 (16/12/2026)"], [40, 200, "2ª etapa (cerca de 16/12/2027)"]].map(([h, dv, q]) => [`${h}h · ${q}`, String(dv), brl(r.b / dv), brl(r.b / dv * 1.5), brl(r.b / dv * 2), dv === 220 ? "—" : "+" + pc(220 / dv - 1, 1)])]; },
     rel() {
-      const r = this.calc(), t = this.tabela(r);
-      return { titulo: `Salário e custo do empregado (${brl(r.b)})`, resumo: `Para um salário de ${brl(r.b)}, o empregado recebe ${brl(r.liq)} líquidos e a empresa gasta ${brl(r.total)} por mês, ${pc(r.total / r.b - 1, 1)} acima do salário, ou ${brl(r.total / r.h)} por hora.`,
+      const r = this.calc(), t = this.tabela(r), s6 = this.seis(r);
+      const exec = [`- Salário de ${brl(r.b)}: o empregado recebe ${brl(r.liq)} líquidos (INSS de ${brl(r.i)} e IRRF de ${brl(r.ir)}).`,
+        `- Custo para a empresa: ${brl(r.total)} por mês, ${pc(r.total / r.b - 1, 1)} acima do salário, ou ${brl(r.total * 12)} por ano.`,
+        `- Custo por hora contratada: ${brl(r.total / r.h)} (${num(r.h, 0)} horas por mês).`,
+        `- Fim da 6x1 (EC 141/2026): o salário não muda, mas a hora fica 4,8% mais cara com 42h (divisor 210) e 10% com 40h (divisor 200). A hora extra de 50% passa de ${brl(r.b / 220 * 1.5)} para ${brl(r.b / 210 * 1.5)} e depois ${brl(r.b / 200 * 1.5)}.`,
+        `- Próximo passo: simular as escalas e folgas da equipe em "Escalas e folgas: fim da 6x1".`].join("\n");
+      return { secoes: [{ titulo: "Resumo executivo", texto: exec }, { titulo: "Fim da escala 6x1 (EC 141/2026)", texto: "- Duas folgas remuneradas por semana, uma de preferência no domingo.\n- Até 42h por semana a partir de 16/12/2026 e até 40h e 8h por dia cerca de um ano depois [VERIFICAR as datas no DOU].\n- Proibida a redução do salário. O divisor menor aumenta horas extras, adicional noturno e DSR sobre variáveis." }],
+        tabelas: [{ titulo: "Salário-hora com a nova jornada", colunas: s6[0], linhas: s6.slice(1) }],
+        titulo: `Salário e custo do empregado (${brl(r.b)})`, resumo: `Para um salário de ${brl(r.b)}, o empregado recebe ${brl(r.liq)} líquidos e a empresa gasta ${brl(r.total)} por mês, ${pc(r.total / r.b - 1, 1)} acima do salário, ou ${brl(r.total / r.h)} por hora.`,
         destaques: [{ rotulo: "Salário líquido", valor: brl(r.liq) }, { rotulo: "Custo mensal", valor: brl(r.total) }, { rotulo: "Custo por hora", valor: brl(r.total / r.h) }, { rotulo: "Sobre o salário", valor: pc(r.total / r.b - 1, 1) }],
         analise: `Descontos do empregado: INSS de ${brl(r.i)} (tabela progressiva) e IRRF de ${brl(r.ir)}, com dedução pelo ${r.modo} e a redução da Lei 15.270/2025.\n\nPara a empresa, além do salário entram FGTS de ${brl(r.fg)}, encargos patronais de ${brl(r.patr)}, provisões de 13º e férias de ${brl(r.p13 + r.pfer)} com seus encargos (${brl(r.encp)}) e benefícios de ${brl(r.ben)}.`,
         graficos: [{ tipo: "barras", titulo: "Composição do custo mensal", unidade: "R$", rotulos: ["Salário", "FGTS", "Encargos patronais", "13º e férias", "Encargos das provisões", "Benefícios"], series: [{ nome: "Valor", valores: [r.b, r.fg, r.patr, r.p13 + r.pfer, r.encp, r.ben].map(r2) }] }],
@@ -597,6 +609,7 @@
   window.CALC = {
     ferramentas: lista.map(f => ({ id: f.id, rotulo: f.rotulo, html: () => f.html(), on: () => f.on() })),
     usar: u => { ({ esc, brl, num, dica, glossario, q, lerPainelDados } = u); $ = id => { const w = document.getElementById("tw"); return w ? w.querySelector("#" + id) : null; }; }, GLOSS,
+    kit: { P, pc, inp, T3, barra, caixa, ligar, SEL, G, r2, TAB, h: () => ({ $, esc, brl, num, dica, glossario }) }, // para outros módulos de ferramenta (ex.: escalas.js)
     _t: { inss, irrf, avos13, avos13Ano, avosFerias, res, emp, inv, pre, fol, cre, POL0 },
   };
 })();
