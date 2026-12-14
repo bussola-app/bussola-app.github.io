@@ -68,3 +68,8 @@ Aba **Agenda** (`agenda.js`), tudo guardado só no navegador:
 - **Lembretes** próprios (uma vez, mensal ou anual) e **alertas do painel** (cotação, indicador ou PTAX acima ou abaixo de um valor).
 - **Histórico de cálculos**: cada ferramenta tem "Salvar no histórico"; dá para reabrir com as mesmas premissas e comparar dois cálculos (premissas que mudaram e diferença de cada resultado).
 - O menu mostra quantos avisos há (vencimento em até 5 dias, lembrete no prazo ou alerta disparado).
+
+## Estrutura, testes e instalação
+- **Arquivos:** `index.html` (só a página), `app.css`, `app.js` (navegação, atendimento, painel, importação e demais telas), `relatorio.js`, `balancete.js`, `calculadoras.js` e `agenda.js`.
+- **Testes:** abra `/testes/` no navegador (67 verificações: contas das calculadoras contra os scripts das skills, balancete, vencimentos, Word e PDF, e todas as telas sem erro). O GitHub Actions roda os mesmos testes a cada push (`.github/workflows/testes.yml`).
+- **Instalar (PWA):** no celular ou no computador, o navegador oferece "Instalar o app" (ou "Adicionar à tela inicial" no iPhone). Sem internet, abre com a última cópia guardada (`sw.js`); cotações e IA precisam de internet.

@@ -1,0 +1,31 @@
+name: Testes
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rodar os testes no Chrome sem tela
+        run: |
+          python3 scripts/servidor-testes.py . "$RUNNER_TEMP/resultado.json" &
+          sleep 2
+          google-chrome --headless=new --no-sandbox --disable-gpu --user-data-dir="$RUNNER_TEMP/chrome" "http://127.0.0.1:8000/testes/?ci=1" >/dev/null 2>&1 &
+          for i in $(seq 1 120); do [ -s "$RUNNER_TEMP/resultado.json" ] && break; sleep 1; done
+          python3 - "$RUNNER_TEMP/resultado.json" <<'PY'
+          import json, os, sys
+          p = sys.argv[1]
+          if not os.path.exists(p):
+              print("Os testes não terminaram em 2 minutos."); sys.exit(1)
+          r = json.load(open(p, encoding="utf-8"))
+          print(("OK" if r["ok"] else "FALHOU") + f": {r['total']} testes")
+          for f in r["falhas"]:
+              print("FALHOU:", f)
+          sys.exit(0 if r["ok"] else 1)
+          PY

@@ -248,5 +248,5 @@
     "Competência": "Mês (ou trimestre) a que o tributo ou a folha se refere. Em geral vence no mês seguinte.",
   };
   window.AGENDA = { html, on, aposAbrir, badge, GLOSS, IC: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="8" width="30" height="27" rx="3"/><path d="M5 16h30M13 4v8M27 4v8"/><rect x="21" y="22" width="8" height="7" rx="1.5" fill="#f4b41a" stroke="none"/></svg>',
-    usar: u => ({ esc, brl, num, dica, glossario, store, lerPainelDados, irPara } = u), _t: { vencimentos, feriados, pascoa, proxima, capturar, valorNum, ics } };
+    usar: u => ({ esc, brl, num, dica, glossario, store, lerPainelDados, irPara } = u), _t: { vencimentos, feriados, pascoa, proxima, capturar, valorNum, ics, OBR } };
 })();

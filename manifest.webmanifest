@@ -1,0 +1,23 @@
+{
+  "name": "Bússola · especialistas em finanças, fiscal, comex e operações",
+  "short_name": "Bússola",
+  "description": "Painel de mercado, calculadoras (importação, balancete, empréstimo, investimento, preço, folha e rescisão), agenda de vencimentos e relatórios em Word e PDF.",
+  "lang": "pt-BR",
+  "id": "/",
+  "start_url": "/#inicio",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#143d59",
+  "theme_color": "#0f2f46",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Ferramentas", "url": "/#ferramentas", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Agenda", "url": "/#agenda", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] }
+  ]
+}

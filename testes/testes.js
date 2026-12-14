@@ -1,0 +1,140 @@
+/* Testes do Bússola: rodam no navegador (testes/index.html) e no GitHub Actions (Chrome sem tela).
+   Valores esperados conferidos com os scripts das skills: cfo-br (cfo.py), custos-br (custos.py),
+   folha-br (folha.py, tabelas de 2026) e com o cálculo manual do balancete de exemplo. */
+(async function () {
+  "use strict";
+  const tb = document.getElementById("tb"), res = document.getElementById("res"), fr = document.getElementById("app");
+  const L = [], erros = [];
+  const W = ms => new Promise(r => setTimeout(r, ms));
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  function ok(grupo, nome, cond, det = "") { L.push([grupo, nome, !!cond, det]); tb.insertAdjacentHTML("beforeend", `<tr><td>${esc(grupo)}</td><td>${esc(nome)}</td><td class="${cond ? "ok" : "f"}">${cond ? "ok" : "FALHOU"}</td><td><small>${esc(det)}</small></td></tr>`); }
+  const igual = (g, n, v, e, tol = 0.005) => ok(g, n, typeof v === "number" ? Math.abs(v - e) <= tol : v === e, `obtido ${v} · esperado ${e}`);
+  const contem = (g, n, txt, trecho) => ok(g, n, String(txt).includes(trecho), `procurado "${trecho}"`);
+  async function teste(g, n, f) { try { await f(); } catch (e) { ok(g, n, false, "erro: " + (e && e.message || e)); } }
+
+  // espera o app carregar no quadro (até 60 s)
+  for (let i = 0; i < 600; i++) { try { const w = fr.contentWindow; if (w.location.pathname.endsWith("index.html") && w.AGENDA && w.document.getElementById("view")?.textContent.trim()) break; } catch (e) {} await W(100); }
+  const A = fr.contentWindow, D = A.document;
+  A.addEventListener("error", e => erros.push(e.message));
+  A.addEventListener("unhandledrejection", e => erros.push("promessa: " + (e.reason && e.reason.message || e.reason) + " em " + String(e.reason && e.reason.stack || "").split("\n").slice(1, 3).join(" ").trim()));
+  await W(500);
+  const tw = () => D.getElementById("tw");
+  const campo = (id, v) => { const e = tw().querySelector("#" + id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new A.Event("input", { bubbles: true })); e.dispatchEvent(new A.Event("change", { bubbles: true })); };
+  async function ferramenta(t) { if (A.location.hash !== "#ferramentas") { A.location.hash = "ferramentas"; await W(400); } D.querySelector(`[data-t="${t}"]`).click(); await W(300); return tw(); }
+
+  /* ---------- módulos carregados ---------- */
+  for (const m of ["Rel", "BAL", "CALC", "AGENDA"]) ok("Módulos", m + " carregado", !!A[m]);
+
+  /* ---------- folha (folha-br, tabelas de 2026) ---------- */
+  await teste("Folha", "INSS e IRRF", () => {
+    const { inss, irrf } = A.CALC._t;
+    igual("Folha", "INSS de R$ 8.000", inss(8000), 921.51);
+    igual("Folha", "IRRF de R$ 8.000, 1 dependente", irrf(8000, 921.51, 1)[0], 985.72);
+    igual("Folha", "INSS no teto (R$ 20.000)", inss(20000), inss(8475.55));
+    igual("Folha", "IRRF isento até R$ 5.000 (Lei 15.270/2025)", irrf(5000, inss(5000), 0)[0], 0);
+  });
+  await teste("Folha", "Tela de salário e custo", async () => {
+    const t = await ferramenta("folha");
+    contem("Folha", "Líquido de R$ 8.000", t.textContent, "R$ 6.092,77");
+    contem("Folha", "Custo mensal (benefícios R$ 1.200)", t.textContent, "R$ 14.176,44");
+  });
+
+  /* ---------- cfo-br ---------- */
+  await teste("CFO", "Empréstimo pelo CET", async () => {
+    const t = await ferramenta("emprestimo"); await W(300);
+    const linha = [...t.querySelectorAll("#eo tr")].map(r => r.textContent).find(x => x.includes("Banco A")) || "";
+    contem("CFO", "Banco A: IOF", linha, "R$ 33.253,27"); contem("CFO", "Banco A: CET 1,77% a.m.", linha, "1,77%"); contem("CFO", "Banco A: CET 23,50% a.a.", linha, "23,50%");
+  });
+  await teste("CFO", "VPL e TIR", async () => {
+    const t = await ferramenta("investimento");
+    contem("CFO", "VPL", t.textContent, "-78.643,57"); contem("CFO", "TIR", t.textContent, "13,44%"); contem("CFO", "Payback simples", t.textContent, "3,62 períodos");
+  });
+
+  /* ---------- custos-br ---------- */
+  await teste("Custos", "Preço pelo markup", async () => {
+    const t = await ferramenta("preco");
+    contem("Custos", "Preço com ICMS 18%, PIS/COFINS sem ICMS, despesas e margem", t.textContent, "R$ 210,90");
+    contem("Custos", "Multiplicador", t.textContent, "2,1090");
+  });
+
+  /* ---------- rescisão ---------- */
+  await teste("Rescisão", "Dispensa sem justa causa com projeção do aviso", async () => {
+    await ferramenta("rescisao");
+    campo("rt", "sjc"); campo("rs", 5000); campo("ra", "2022-03-15"); campo("rd", "2026-08-20"); campo("rv", "ind"); campo("rf", 0); campo("rg", ""); campo("r13", 0);
+    const x = tw().querySelector("#ro").textContent;
+    contem("Rescisão", "Aviso de 42 dias", x, "42 dias"); contem("Rescisão", "13º 9/12 com projeção", x, "9/12 avos");
+    contem("Rescisão", "Férias 7/12 com projeção", x, "7/12 avos"); contem("Rescisão", "Total bruto", x, "R$ 17.972,22"); contem("Rescisão", "Líquido", x, "R$ 17.345,02");
+    campo("rt", "ped"); const y = tw().querySelector("#ro").textContent;
+    contem("Rescisão", "Pedido: desconta aviso não cumprido", y, "Aviso prévio não cumprido"); contem("Rescisão", "Pedido: sem multa do FGTS", y, "não devida");
+  });
+
+  /* ---------- balancete ---------- */
+  await teste("Balancete", "Exemplo (DRE e balanço)", () => {
+    const B = A.BAL, m = B._montar(B._interpretar(B._exemplo), {}, 12), R = m.R;
+    igual("Balancete", "Receita líquida", R.RL, 23600000); igual("Balancete", "EBITDA", R.EBITDA, 3920000); igual("Balancete", "Lucro líquido", R.LL, 1707000);
+    igual("Balancete", "Ativo total", R.AT, 18255000); igual("Balancete", "Balancete fecha (diferença zero)", Math.round(R.dif), 0);
+    igual("Balancete", "Liquidez corrente", Math.round(m.I.lc * 100) / 100, 1.89);
+  });
+  await teste("Balancete", "Formato D/C com códigos sem ponto", () => {
+    const rows = [["Conta", "Nome da conta", "Saldo atual", "D/C"], ["11101", "Banco", "200,00", "D"], ["11201", "Clientes", "500,00", "D"], ["12301", "Imobilizado", "400,00", "D"], ["12302", "Depreciação acumulada", "100,00", "C"],
+      ["21101", "Fornecedores", "250,00", "C"], ["21201", "Empréstimos bancários", "150,00", "C"], ["23101", "Capital social", "500,00", "C"], ["31101", "Receita de vendas", "900,00", "C"],
+      ["31201", "ICMS sobre vendas", "100,00", "D"], ["32101", "Custo das mercadorias vendidas", "500,00", "D"], ["33101", "Despesas administrativas", "200,00", "D"]];
+    const m = A.BAL._montar(A.BAL._interpretar(rows), {}, 12);
+    igual("Balancete", "Lê saldos D/C", m.modo, "D/C"); igual("Balancete", "Receita líquida (D/C)", m.R.RL, 800); igual("Balancete", "Lucro líquido (D/C)", m.R.LL, 100); igual("Balancete", "Fecha (D/C)", Math.round(m.R.dif), 0);
+  });
+  await teste("Balancete", "Tela com o exemplo", async () => {
+    const t = await ferramenta("balancete"); t.querySelector("#bex").click(); await W(300);
+    contem("Balancete", "Mostra o balancete fechado", t.textContent, "Balancete fechado");
+  });
+
+  /* ---------- agenda ---------- */
+  await teste("Agenda", "Feriados e vencimentos", () => {
+    const G = A.AGENDA._t, iso = d => d.toISOString().slice(0, 10), O = id => G.OBR.find(o => o.id === id);
+    igual("Agenda", "Páscoa 2026", iso(G.pascoa(2026)), "2026-04-05"); igual("Agenda", "Páscoa 2027", iso(G.pascoa(2027)), "2027-03-28");
+    ok("Agenda", "Carnaval 2027 sem expediente", !!G.feriados(2027)["2027-02-09"]);
+    igual("Agenda", "FGTS de dez/2026 antecipa (20/12 é domingo)", iso(O("fgts").data(2026, 11)), "2026-12-18");
+    igual("Agenda", "PIS/COFINS de jul/2026 antecipa (25/07 é sábado)", iso(O("piscofins").data(2026, 6)), "2026-07-24");
+    igual("Agenda", "DAS de set/2026 prorroga (20/09 é domingo)", iso(O("das").data(2026, 8)), "2026-09-21");
+    igual("Agenda", "Salário de jan/2027: 5º dia útil com sábado", iso(O("salario").data(2027, 0)), "2027-01-07");
+    igual("Agenda", "IRPJ estimativa: último dia útil de dez/2026", iso(O("irpjm").data(2026, 11)), "2026-12-31");
+    contem("Agenda", "Arquivo de calendário", G.ics(), "BEGIN:VCALENDAR");
+  });
+
+  /* ---------- relatórios ---------- */
+  await teste("Relatórios", "Word e PDF", async () => {
+    const o = A.Rel.normalizar({ titulo: "Teste", resumo: "Resumo de teste.", analise: "Análise.", destaques: [{ rotulo: "Valor", valor: "R$ 1,00" }],
+      graficos: [{ tipo: "barras", titulo: "G", unidade: "R$", rotulos: ["a", "b"], series: [{ nome: "s", valores: [1, 2] }] }],
+      tabelas: [{ titulo: "T1", colunas: ["a", "b"], linhas: [["1", "2"]] }, { titulo: "T2", colunas: ["c"], linhas: [["3"]] }] });
+    igual("Relatórios", "Duas tabelas", o.tabelas.length, 2);
+    const meta = { tipo: "Teste", especialista: "Teste", pedido: "", data: A.Rel.dataHoje() };
+    const pdf = await A.Rel.pdf(o, meta), cab = new TextDecoder().decode(new Uint8Array(await pdf.slice(0, 5).arrayBuffer()));
+    igual("Relatórios", "PDF começa com %PDF", cab, "%PDF-");
+    const doc = await A.Rel.docx(o, meta), zip = new Uint8Array(await doc.slice(0, 2).arrayBuffer());
+    igual("Relatórios", "Word é um zip (PK)", String.fromCharCode(zip[0], zip[1]), "PK");
+  });
+
+  /* ---------- todas as telas e ferramentas abrem sem erro ---------- */
+  await teste("Telas", "Abrir telas", async () => {
+    for (const v of ["inicio", "atendimento", "ferramentas", "legislacao", "processos", "documentos", "consulta", "especialistas", "agenda"]) {
+      const n = erros.length; A.location.hash = v; await W(350);
+      ok("Telas", "Tela " + v, D.getElementById("view").textContent.trim().length > 50 && erros.length === n, erros.slice(n).join("; "));
+    }
+    A.location.hash = "ferramentas"; await W(400);
+    for (const b of D.querySelectorAll(".tools [data-t]")) { const n = erros.length; b.click(); await W(300); ok("Telas", "Ferramenta " + b.dataset.t, tw().textContent.trim().length > 50 && erros.length === n, erros.slice(n).join("; ")); }
+  });
+  await teste("Histórico", "Salvar e reabrir", async () => {
+    const antes = A.localStorage.getItem("historico");
+    await ferramenta("folha"); campo("fs", 7000); D.getElementById("hnm").value = "teste automático"; D.getElementById("hsv").click();
+    const h = JSON.parse(A.localStorage.getItem("historico") || "[]")[0];
+    ok("Histórico", "Guarda premissas e resultados", h && h.campos.fs === "7000" && h.resumo.length > 5, h ? `${h.resumo.length} resultados` : "nada guardado");
+    if (antes === null) A.localStorage.removeItem("historico"); else A.localStorage.setItem("historico", antes);
+  });
+
+  ok("Geral", "Nenhum erro de script no app", erros.length === 0, erros.join("; "));
+  const f = L.filter(x => !x[2]).length;
+  res.textContent = f ? `FALHOU: ${f} de ${L.length} testes` : `OK: ${L.length} testes passaram`;
+  res.className = f ? "f" : "ok"; res.dataset.resultado = f ? "falhou" : "ok";
+  document.title = (f ? "FALHOU " : "OK ") + L.length;
+  // no GitHub Actions (?ci=1) o resultado vai para o servidor de testes (scripts/servidor-testes.py)
+  if (/[?&]ci=1/.test(location.search)) try { await fetch("/resultado.json", { method: "POST", body: JSON.stringify({ ok: !f, total: L.length, falhas: L.filter(x => !x[2]).map(x => x.join(" | ")) }) }); } catch (e) {}
+})();
