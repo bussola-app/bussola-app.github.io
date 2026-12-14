@@ -24,8 +24,8 @@ function normalizar(r) {
     glossario: A(r.glossario).filter(g => g && g.termo && g.significado).slice(0, 15).map(g => ({ termo: S(g.termo), significado: S(g.significado) })),
     fontes: A(r.fontes).map(f => typeof f === "string" ? { nome: f } : f).filter(f => f && (f.nome || f.url)).map(f => ({ nome: S(f.nome) || S(f.url), url: /^https:\/\//.test(S(f.url)) ? S(f.url) : "" }))
   };
-  // "tabela" (uma) ou "tabelas" (até 4): todas viram o.tabelas; o.tabela fica com a primeira
-  for (const t of [r.tabela, ...A(r.tabelas)].slice(0, 4))
+  // "tabela" (uma) ou "tabelas" (até 6): todas viram o.tabelas; o.tabela fica com a primeira
+  for (const t of [r.tabela, ...A(r.tabelas)].slice(0, 6))
     if (t && A(t.colunas).length && A(t.linhas).length)
       o.tabelas.push({ titulo: S(t.titulo) || "Tabela", colunas: t.colunas.map(S), linhas: t.linhas.filter(Array.isArray).slice(0, 80).map(l => t.colunas.map((_, i) => S(l[i]))) });
   o.tabela = o.tabelas[0] || null;
@@ -37,7 +37,7 @@ function normalizar(r) {
       .filter(s => s.valores.some(v => v != null));
     if (!ser.length) continue;
     o.graficos.push({ tipo: ["barras", "colunas", "linha"].includes(g.tipo) ? g.tipo : "barras", titulo: S(g.titulo) || "Gráfico", unidade: S(g.unidade), rotulos: rot, series: ser });
-    if (o.graficos.length >= 3) break;
+    if (o.graficos.length >= 4) break;
   }
   return o;
 }

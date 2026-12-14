@@ -162,6 +162,47 @@
     igual("Demonstrações", "Foto da DRE: receita líquida (em mil, sem cabeçalho de unidade)", F.cr && F.cr.v, 30000);
     igual("Demonstrações", "Foto da DRE: lucro líquido", F.cl && F.cl.v, 2150);
   });
+  await teste("Executivo", "Análise de balanço, bureau, notas e relatório", async () => {
+    const arq = async n => new A.File([await (await fetch("arquivos/" + n)).blob()], n, { type: "application/pdf" });
+    const L = await A.DEM.ler(await arq("dfs-completas-exemplo.pdf")), D = A.DEM.anos(L), AB = A.DEM.analise(D), X = AB.A;
+    igual("Executivo", "Anos lidos do cabeçalho", D.rotulos.join("/"), "2025/2024"); ok("Executivo", "Ano anterior presente", !!AB.B);
+    igual("Executivo", "Liquidez corrente 9.500 / 6.100", X.lc, 1.5574, 0.001); igual("Executivo", "Prazo de recebimento 4.800 / 30.000 x 360", X.pmr, 57.6, 0.01);
+    igual("Executivo", "Ciclo de caixa (57,6 + 60 − 49,7)", X.ciclo, 67.886, 0.01); igual("Executivo", "Qualidade do lucro 2.600 / 2.150", X.qual, 1.2093, 0.001);
+    igual("Executivo", "Cobertura de juros 4.750 / 900", X.cob, 5.2778, 0.001); igual("Executivo", "Receita do ano anterior", AB.B.rl, 26700000);
+    const fraco = A.DEM.analise({ rotulos: ["2025", "2024"], atual: { todos: { cr: 8e6, ebitda: -2e5, cl: -9e5, cpl: 1e6, cac: 2e6, cpc: 2.5e6, cat: 6e6, div: 3e6, cx: 1e5, fco: -3e5 } }, anterior: { todos: { cr: 12e6, ebitda: 1e6, cl: 2e5, cpl: 1.9e6, cac: 3e6, cpc: 2e6, cat: 7e6, div: 2e6, cx: 3e5 } } });
+    const altos = fraco.apontamentos.filter(a => a.nivel === "alto").map(a => a.tema);
+    ok("Executivo", "Empresa fraca: liquidez, prejuízo, receita, EBITDA e caixa como risco alto", ["Liquidez", "Resultado", "Receita", "Geração de caixa", "Caixa"].every(t => altos.includes(t)), altos.join(", "));
+    ok("Executivo", "Apontamentos ordenados (alto primeiro)", fraco.apontamentos[0].nivel === "alto");
+    const N = A.DEM.notas(L), niv = t => N.filter(n => n.tema === t).map(n => n.nivel);
+    ok("Executivo", "Notas: covenant cumprido = baixo", niv("Covenants").includes("baixo"), niv("Covenants").join());
+    ok("Executivo", "Notas: contingência possível = médio", niv("Contingências").includes("medio"), niv("Contingências").join());
+    ok("Executivo", "Notas: aval a controlada = médio; garantia da própria dívida = baixo", niv("Garantias prestadas").includes("medio") && niv("Garantias prestadas").includes("baixo"), niv("Garantias prestadas").join());
+    ok("Executivo", "Notas: 'não houve eventos subsequentes' = baixo", niv("Eventos subsequentes").join() === "baixo");
+    const cont = A.DEM.notas([["Existe incerteza relevante que pode levantar dúvida significativa quanto à capacidade de continuidade operacional da Companhia."]]);
+    ok("Executivo", "Notas: continuidade operacional = alto", cont.length && cont[0].nivel === "alto");
+    const Bu = A.DEM.bureau(await A.DEM.ler(await arq("bureau-exemplo.pdf")));
+    igual("Executivo", "Bureau: score", Bu.score, 640); igual("Executivo", "Bureau: probabilidade de inadimplência", Bu.pinad, 0.068, 0.0001);
+    igual("Executivo", "Bureau: total das restrições (18.450 + 7.200)", Bu.total, 25650, 0.01); igual("Executivo", "Bureau: quantidade", Bu.qtd, 3);
+    igual("Executivo", "Bureau: restrições = poucas", A.DEM.restricoes(Bu, 30e6), "poucas");
+    const grave = A.DEM.bureau([["Score: 310"], ["Recuperação judicial", "1", "R$ 0,00"], ["Protestos", "4", "R$ 92.000,00"]]);
+    igual("Executivo", "Bureau: recuperação judicial = relevantes", A.DEM.restricoes(grave, 30e6), "relevantes");
+    // pela tela
+    await ferramenta("credito");
+    const up = async (id, n, msg, re) => { const i = tw().querySelector("#" + id), dt = new A.DataTransfer(); dt.items.add(await arq(n)); i.files = dt.files; i.dispatchEvent(new A.Event("change", { bubbles: true }));
+      for (let k = 0; k < 60 && !re.test(tw().querySelector("#" + msg).textContent); k++) await W(100); };
+    await up("cdf", "dfs-completas-exemplo.pdf", "cdm", /lidas/); await up("cbf", "bureau-exemplo.pdf", "cbm", /score/);
+    igual("Executivo", "Tela: score preenchido pelo bureau", +tw().querySelector("#cb").value, 640); igual("Executivo", "Tela: restrições", tw().querySelector("#cre").value, "poucas");
+    igual("Executivo", "Tela: nome da empresa vem do arquivo", tw().querySelector("#cn").value, "Metalúrgica Fictícia S.A.");
+    ok("Executivo", "Tela: tabela de indicadores com 2 anos", tw().querySelectorAll("#cabt tbody tr").length >= 20 && /2024/.test(tw().querySelector("#cabt thead").textContent));
+    const o = A.Rel.normalizar(A.CALC._t.cre.rel());
+    ok("Executivo", "Relatório executivo: título", /^Relatório executivo de crédito: Metalúrgica/.test(o.titulo), o.titulo);
+    igual("Executivo", "Relatório: apontamentos é a 1ª seção", o.secoes[0].titulo, "Principais apontamentos");
+    igual("Executivo", "Relatório: 4 gráficos", o.graficos.length, 4); igual("Executivo", "Relatório: 4 tabelas", o.tabelas.length, 4);
+    const pdf = await A.Rel.pdf(o, { tipo: "Relatório executivo de crédito", especialista: "Tiago" }); ok("Executivo", "PDF do relatório executivo gerado", pdf.size > 50000, pdf.size);
+    // trava pelo parecer do auditor
+    const ant = tw().querySelector("#co .big").textContent;
+    ok("Executivo", "Sem trava: rating B com as demonstrações de exemplo", /Rating [AB]/.test(ant), ant);
+  });
   await teste("Crédito", "Usar a Análise do balancete", async () => {
     const t = await ferramenta("balancete"); t.querySelector("#bex").click(); await W(300);
     await ferramenta("credito"); tw().querySelector("#cbal").click(); await W(100);

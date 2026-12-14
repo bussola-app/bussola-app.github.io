@@ -113,6 +113,16 @@
     ["_anc", "Ativo não circulante", [/^(total do )?ativo nao circulante$/, /^ativo nao circulante\b/, /^(total do )?realizavel a longo prazo e permanente/], null],
     ["_pnc", "Passivo não circulante", [/^(total do )?passivo nao circulante$/, /^passivo nao circulante\b/, /^exigivel a longo prazo/], null],
     ["_ptot", "Total do passivo e PL", [/^total do passivo e (do )?patrimonio liquido/, /^passivo e patrimonio liquido$/, /^total (geral )?do passivo$/, /^passivo total$/], null],
+    ["_rb", "Receita bruta", [/^receita (operacional )?bruta/, /^receita bruta de vendas/, /^faturamento bruto/], null],
+    ["_cpv", "Custo das vendas", [/^custos? d(os|as) (produtos|servicos|bens|mercadorias|vendas)/, /^(cpv|cmv|csp)\b/], /despesa/],
+    ["_lb", "Lucro bruto", [/^(lucro|resultado|prejuizo)( \(prejuizo\))? bruto/], null],
+    ["_desf", "Despesas financeiras", [/^despesas? financeiras?/], /liquid/],
+    ["_cli", "Clientes", [/^(contas a receber( de clientes)?|clientes|duplicatas a receber)\b/], /longo prazo|partes relacionadas|nao circulante/],
+    ["_est", "Estoques", [/^estoques?\b/], /provisao|perda|variacao|aumento|reducao/],
+    ["_forn", "Fornecedores", [/^fornecedores\b/], /adiantamento|aumento|reducao|variacao/],
+    ["_imob", "Imobilizado", [/^imobilizado( liquido)?$/, /^imobilizado\b/], /aquisi|adic|baixa|venda|alienac/],
+    ["_fco", "Caixa das atividades operacionais", [/(caixa )?(liquido )?(gerado|proveniente|aplicado|consumido|utilizado|gerados)( pelas| nas| das)? atividades operacionais/, /^(fluxo de caixa|total|caixa liquido) (liquido )?das atividades operacionais/], null],
+    ["_capex", "Investimento em imobilizado", [/^(aquisicao|aquisicoes|compra|compras) de (ativo )?imobilizado/, /^adicoes ao imobilizado/, /^investimentos? em imobilizado/], null],
     ["_div", "Empréstimos, financiamentos e debêntures", [/^emprestimos( e financiamentos)?\b/, /^financiamentos?\b/, /^debentures\b/, /^emprestimos,? financiamentos e debentures/], /(captac|pagamento|amortizac|juros pagos|partes relacionadas|mutuo|a receber|concedid)/],
   ];
   function unidade(L) {
@@ -150,7 +160,163 @@
     const ocrInfo = L.ocr || null;
     if (ocrInfo) nota.push(`Lido por OCR (${ocrInfo.paginas} página${ocrInfo.paginas > 1 ? "s" : ""}, confiança média ${Math.round(ocrInfo.conf)}%): confira cada número com o documento.`);
     if (confs.some(c => !c[1])) nota.push("Algum total não bate: veja a conferência e corrija o campo com dígito trocado.");
-    return { campos: out, unidade: u, nota, linhas: ls.length, conferencia: confs, ocr: ocrInfo };
+    const todos = {}; for (const id of Object.keys(achou)) todos[id.replace(/^_/, "")] = V(id);
+    if (out.ce) todos.ebitda = out.ce.v; if (out.cd) todos.div = out.cd.v;
+    return { campos: out, unidade: u, nota, linhas: ls.length, conferencia: confs, ocr: ocrInfo, todos };
   }
-  window.DEM = { ler, extrair, _numero: numero, _linha: linha, CAMPOS };
+  /* ---------- dois anos lado a lado ---------- */
+  function anos(L) {
+    let rot = ["Ano atual", "Ano anterior"];
+    for (const c of L.slice(0, 200)) { const v = c.map(numero).filter(x => x != null && x >= 1990 && x <= 2100 && Number.isInteger(x)); if (v.length >= 2 && v[0] !== v[1]) { rot = [String(v[0]), String(v[1])]; break; } }
+    const at = extrair(L, 0), an = extrair(L, 1);
+    const temAnt = Object.keys(an.todos).some(k => an.todos[k] != null && an.todos[k] !== at.todos[k]);
+    return { rotulos: rot, atual: at, anterior: temAnt ? an : null };
+  }
+
+  /* ---------- análise de balanço: indicadores e apontamentos ---------- */
+  const DIV = (a, b) => a == null || b == null || !isFinite(a) || !isFinite(b) || b === 0 ? null : a / b;
+  function indicadores(t) {
+    if (!t) return null;
+    const g = k => t[k] == null ? null : t[k], ab = k => g(k) == null ? null : Math.abs(g(k));
+    const rl = g("cr"), cpv = ab("cpv"), lb = g("lb") != null ? g("lb") : rl != null && cpv != null ? rl - cpv : null;
+    const pt = g("cpc") != null && g("pnc") != null ? ab("cpc") + ab("pnc") : g("cat") != null && g("cpl") != null ? g("cat") - g("cpl") : null;
+    const dl = g("div") != null ? g("div") - (g("cx") || 0) : null;
+    const I = {
+      lc: DIV(g("cac"), ab("cpc")), ls: g("cac") != null && g("est") != null ? DIV(g("cac") - ab("est"), ab("cpc")) : null, li: DIV(g("cx"), ab("cpc")),
+      endiv: DIV(pt, g("cat")), plat: DIV(g("cpl"), g("cat")), compCP: pt ? DIV(ab("cpc"), pt) : null, imobPL: DIV(ab("imob"), g("cpl")),
+      dle: g("ebitda") > 0 && dl != null ? dl / g("ebitda") : null, dl,
+      mb: DIV(lb, rl), me: DIV(g("ebitda"), rl), ml: DIV(g("cl"), rl), roe: DIV(g("cl"), g("cpl")), roa: DIV(g("cl"), g("cat")), giro: DIV(rl, g("cat")),
+      cob: g("desf") ? DIV(g("ebitda"), ab("desf")) : null,
+      pmr: g("cli") != null && rl ? ab("cli") / rl * 360 : null, pme: g("est") != null && cpv ? ab("est") / cpv * 360 : null, pmp: g("forn") != null && cpv ? ab("forn") / cpv * 360 : null,
+      fco: g("fco"), qual: g("fco") != null && g("cl") ? g("fco") / g("cl") : null, capex: ab("capex"),
+      rl, ebitda: g("ebitda"), ll: g("cl"), pl: g("cpl"), at: g("cat"), div: g("div")
+    };
+    I.ciclo = I.pmr != null && I.pme != null && I.pmp != null ? I.pmr + I.pme - I.pmp : null;
+    return I;
+  }
+  const IND = [ // chave, nome, formato (x, %, d = dias, R$), maior é melhor?
+    ["rl", "Receita líquida", "R$", true], ["ebitda", "EBITDA", "R$", true], ["ll", "Lucro líquido", "R$", true], ["pl", "Patrimônio líquido", "R$", true], ["div", "Dívida bancária", "R$", false],
+    ["lc", "Liquidez corrente", "x", true], ["ls", "Liquidez seca", "x", true], ["li", "Liquidez imediata", "x", true],
+    ["endiv", "Endividamento geral (passivo / ativo)", "%", false], ["plat", "PL / ativo total", "%", true], ["compCP", "Dívidas de curto prazo / total", "%", false], ["imobPL", "Imobilização do PL", "%", false],
+    ["dle", "Dívida líquida / EBITDA", "x", false], ["cob", "Cobertura de juros (EBITDA / despesas financeiras)", "x", true],
+    ["mb", "Margem bruta", "%", true], ["me", "Margem EBITDA", "%", true], ["ml", "Margem líquida", "%", true], ["roe", "ROE (lucro / PL)", "%", true], ["roa", "ROA (lucro / ativo)", "%", true], ["giro", "Giro do ativo", "x", true],
+    ["pmr", "Prazo médio de recebimento", "d", false], ["pme", "Prazo médio de estoques", "d", false], ["pmp", "Prazo médio de pagamento", "d", true], ["ciclo", "Ciclo de caixa", "d", false],
+    ["fco", "Caixa das atividades operacionais", "R$", true], ["qual", "Qualidade do lucro (caixa operacional / lucro)", "x", true], ["capex", "Investimento em imobilizado", "R$", null]];
+  function analise(D) {
+    const A = indicadores(D.atual.todos), B = D.anterior ? indicadores(D.anterior.todos) : null, P = [];
+    const ap = (nivel, tema, texto) => P.push({ nivel, tema, texto });
+    const f1 = v => v == null ? "—" : v.toFixed(2).replace(".", ","), pc = v => v == null ? "—" : (v * 100).toFixed(1).replace(".", ",") + "%";
+    const varp = k => B && A[k] != null && B[k] ? (A[k] - B[k]) / Math.abs(B[k]) : null;
+    // liquidez
+    if (A.lc != null) { if (A.lc < 1) ap("alto", "Liquidez", `Liquidez corrente de ${f1(A.lc)}: o ativo circulante não cobre o passivo de curto prazo.`);
+      else if (A.lc < 1.2) ap("medio", "Liquidez", `Liquidez corrente de ${f1(A.lc)}: folga pequena para pagar o curto prazo.`);
+      else if (A.lc >= 1.5) ap("forte", "Liquidez", `Liquidez corrente confortável (${f1(A.lc)}).`); }
+    // endividamento
+    if (A.pl != null && A.pl <= 0) ap("alto", "Patrimônio", "Patrimônio líquido negativo (passivo a descoberto).");
+    if (A.dle != null) { if (A.dle > 3.5) ap("alto", "Endividamento", `Dívida líquida de ${f1(A.dle)}x o EBITDA: acima de 3,5x, nível de covenant comum.`);
+      else if (A.dle > 2.5) ap("medio", "Endividamento", `Dívida líquida de ${f1(A.dle)}x o EBITDA: atenção acima de 2,5x.`);
+      else if (A.dle < 1.5) ap("forte", "Endividamento", `Dívida líquida baixa (${f1(A.dle)}x o EBITDA).`); }
+    else if (A.ebitda != null && A.ebitda <= 0) ap("alto", "Geração de caixa", "EBITDA negativo ou zero: a operação não gera caixa para pagar dívidas.");
+    if (A.cob != null) { if (A.cob < 1.5) ap("alto", "Juros", `EBITDA cobre só ${f1(A.cob)}x as despesas financeiras.`); else if (A.cob < 3) ap("medio", "Juros", `Cobertura de juros de ${f1(A.cob)}x: abaixo de 3x.`); }
+    if (A.compCP != null && A.compCP > 0.7 && A.lc != null && A.lc < 1.3) ap("medio", "Perfil da dívida", `${pc(A.compCP)} das obrigações vencem no curto prazo.`);
+    // resultado
+    if (A.ll != null && A.ll < 0) ap("alto", "Resultado", "Prejuízo no último exercício.");
+    const vr = varp("rl"); if (vr != null) { if (vr < -0.25) ap("alto", "Receita", `Receita caiu ${pc(-vr)} no ano.`); else if (vr < -0.10) ap("medio", "Receita", `Receita caiu ${pc(-vr)} no ano.`); else if (vr > 0.08) ap("forte", "Receita", `Receita cresceu ${pc(vr)} no ano.`); }
+    if (B && A.ml != null && B.ml != null && A.ml - B.ml < -0.03) ap("medio", "Margem", `Margem líquida caiu de ${pc(B.ml)} para ${pc(A.ml)}.`);
+    if (B && A.me != null && B.me != null && A.me - B.me < -0.03) ap("medio", "Margem", `Margem EBITDA caiu de ${pc(B.me)} para ${pc(A.me)}.`);
+    const vpl = varp("pl"); if (vpl != null && vpl < -0.10 && A.pl > 0) ap("medio", "Patrimônio", `Patrimônio líquido caiu ${pc(-vpl)} no ano.`);
+    const vd = varp("div"), ve = varp("ebitda"); if (vd != null && vd > 0.15 && (ve == null || vd - ve > 0.20)) ap("medio", "Endividamento", `Dívida cresceu ${pc(vd)}, mais que o EBITDA (${ve == null ? "—" : pc(ve)}).`);
+    // prazos
+    if (B && A.pmr != null && B.pmr != null && A.pmr - B.pmr > 15) ap("medio", "Prazos", `Prazo de recebimento esticou de ${Math.round(B.pmr)} para ${Math.round(A.pmr)} dias.`);
+    if (A.ciclo != null && A.ciclo > 90) ap("medio", "Capital de giro", `Ciclo de caixa de ${Math.round(A.ciclo)} dias: alta necessidade de capital de giro.`);
+    if (B && A.pmp != null && B.pmp != null && A.pmp - B.pmp > 20) ap("medio", "Prazos", `Prazo de pagamento a fornecedores subiu de ${Math.round(B.pmp)} para ${Math.round(A.pmp)} dias: pode indicar aperto de caixa.`);
+    // caixa
+    if (A.fco != null) { if (A.fco < 0) ap("alto", "Caixa", "Caixa das atividades operacionais negativo: a operação consumiu caixa.");
+      else if (A.qual != null && A.ll > 0 && A.qual < 0.5) ap("medio", "Qualidade do lucro", `Só ${pc(A.qual)} do lucro virou caixa operacional.`);
+      else if (A.qual != null && A.qual >= 1) ap("forte", "Qualidade do lucro", "O caixa operacional supera o lucro: lucro de boa qualidade."); }
+    else ap("baixo", "Caixa", "DFC não encontrada: não foi possível medir a conversão do lucro em caixa.");
+    const ord = { alto: 0, medio: 1, baixo: 2, forte: 3 }; P.sort((x, y) => ord[x.nivel] - ord[y.nivel]);
+    return { A, B, rotulos: D.rotulos, apontamentos: P, IND };
+  }
+
+  /* ---------- relatório de bureau (Serasa, Boa Vista, Quod...) ---------- */
+  const BUR = [ // ordem importa: mais específico primeiro
+    ["falencia", "Falência ou recuperação judicial", /falencia|recuperacao (judicial|extrajudicial)|concordata/],
+    ["ccf", "Cheques sem fundo", /cheques? sem fundos?|\bccf\b/],
+    ["refin", "Pendências bancárias (REFIN)", /\brefin\b|pendencias? bancarias?/],
+    ["pefin", "Pendências financeiras e comerciais (PEFIN)", /\bpefin\b|pendencias? (financeiras|comerciais)/],
+    ["protesto", "Protestos", /protestos?/],
+    ["acao", "Ações judiciais", /\bacoes? judicia(is|l)|\bacao judicial|\bacoes civeis|\bexecuc(ao|oes)/],
+    ["vencida", "Dívidas vencidas", /dividas? vencidas?/]];
+  function bureau(L) {
+    const linhas = L.map(c => ({ c, t: c.join(" "), n: norm(c.join(" ")) })), out = { score: null, pinad: null, itens: [], total: 0, qtd: 0 };
+    const txt = linhas.map(l => l.n).join(" \n ");
+    let m = txt.match(/score[^0-9\n]{0,40}(\d{1,4})\b/) || txt.match(/pontuacao[^0-9\n]{0,30}(\d{1,4})\b/);
+    if (m && +m[1] <= 1000) out.score = +m[1];
+    const orig = linhas.map(l => l.t).join(" \n ");
+    m = orig.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().match(/probabilidade de (inadimplencia|calote|nao pagamento)[^%\n]{0,60}?(\d{1,2}(?:[.,]\d+)?)\s?%/);
+    if (m) out.pinad = parseFloat(m[2].replace(",", ".")) / 100;
+    for (const [id, nome, re] of BUR) {
+      const l = linhas.find(x => re.test(x.n) && !out.itens.some(i => i.linha === x)); if (!l) continue;
+      const nada = /nada consta|nao (constam|ha|existem)|sem (registros?|ocorrencias?)|nenhum/.test(l.n);
+      const v = l.c.map(c => ({ v: numero(c), r: String(c) })).filter(x => x.v != null);
+      const qtd = nada ? 0 : (v.find(x => /^\d{1,4}$/.test(x.r.trim())) || {}).v || 0;
+      const val = nada ? 0 : Math.max(0, ...v.filter(x => /,\d{2}$|r\$/i.test(x.r) || x.v >= 1000).map(x => Math.abs(x.v)));
+      out.itens.push({ id, nome, qtd, valor: val, linha: l }); out.total += val; out.qtd += qtd;
+    }
+    out.itens.forEach(i => delete i.linha);
+    out.achou = out.score != null || out.itens.length > 0;
+    return out;
+  }
+  // traduz o bureau para o campo "Restrições" da análise de crédito (régua indicativa)
+  function restricoes(b, receita) {
+    if (!b || !b.achou) return null;
+    const grave = b.itens.some(i => (i.id === "falencia" || i.id === "ccf") && (i.qtd > 0 || i.valor > 0));
+    if (grave || b.total > Math.max(50000, (receita || 0) * 0.02)) return "relevantes";
+    return b.total > 0 || b.qtd > 0 ? "poucas" : "nao";
+  }
+
+  /* ---------- notas explicativas e parecer do auditor ---------- */
+  const TEMAS = [
+    ["Continuidade operacional", "alto", /continuidade operacional|incerteza (relevante|significativa)|going concern/],
+    ["Opinião do auditor", "alto", /opiniao (adversa|com ressalvas?)|abstencao de opiniao|base para (opiniao|abstencao)|nao expressamos (uma )?opiniao/],
+    ["Recuperação judicial", "alto", /recuperacao (judicial|extrajudicial)|pedido de falencia/],
+    ["Covenants", "medio", /covenants?|clausulas? restritivas?|vencimento antecipado|indices financeiros (exigidos|requeridos|minimos)/],
+    ["Ênfase do auditor", "medio", /paragrafo de enfase|\benfase\b/],
+    ["Contingências", "medio", /passivos? contingentes?|perdas? (possive(l|is)|provave(l|is))|contingencias (trabalhistas|tributarias|civeis)|processos? (trabalhistas|tributarios|civeis|judiciais)/],
+    ["Garantias prestadas", "medio", /\bava(l|is)\b|fiancas? (prestadas|concedidas)|garantias (prestadas|concedidas|oferecidas)|alienacao fiduciaria|hipoteca|penhor/],
+    ["Parcelamentos fiscais", "medio", /parcelamentos?( de tributos| fiscais| especiais)?|\brefis\b|\bpert\b|transacao tributaria/],
+    ["Partes relacionadas", "baixo", /partes relacionadas|mutuos? com (socios|controladores|coligadas|controladas)/],
+    ["Concentração de clientes", "medio", /concentracao de (clientes|receitas?|vendas)|principais clientes|um unico cliente|maior cliente/],
+    ["Eventos subsequentes", "medio", /eventos? subsequentes?/],
+    ["Reapresentação ou erro", "medio", /reapresenta(cao|das|dos)|retificacao|erro de periodos? anteriores?|correcao de erro/]];
+  function notas(L) {
+    const pags = []; let pg = 1, buf = [];
+    for (const c of L) { const t = c.join(" ").trim(), m = t.match(/^— página (\d+)/); if (m) { pags.push([pg, buf.join(" ")]); buf = []; pg = +m[1] + 1; continue; }
+      const palavras = (t.match(/[A-Za-zÀ-ÿ]{2,}/g) || []).length; if (palavras >= 4) buf.push(t); }
+    if (buf.length) pags.push([pg, buf.join(" ")]);
+    const achados = [];
+    for (const [p, texto] of pags) {
+      const frases = texto.replace(/\s+/g, " ").split(/(?<=[.;:])\s+(?=[A-ZÀ-Ý0-9(])/);
+      for (const f of frases) {
+        if (f.length < 40 || (f.match(/[A-Za-zÀ-ÿ]{3,}/g) || []).length < 7) continue;
+        const n = norm(f);
+        for (const [tema, nivel0, re] of TEMAS) {
+          if (!re.test(n)) continue;
+          let nivel = nivel0;
+          if (/nao (houve|ocorreram|ha|existem|identificamos|foram identificad)|inexistem|nenhum(a)? (evento|processo|garantia)/.test(n)) nivel = "baixo";
+          else if (tema === "Covenants" && /descumpri|nao atendid|nao cumprid|quebra|waiver|anuencia|reclassifica/.test(n)) nivel = "alto";
+          else if (tema === "Covenants" && /(^| )(cumpriu|cumpriram|cumprimos|atendeu|atenderam)\b|foram (atendidos|cumpridos)|em conformidade/.test(n)) nivel = "baixo";
+          else if (tema === "Garantias prestadas" && /garantid(o|a|os|as) por|em garantia (de|dos|das) (seus|suas|emprestimos|financiamentos)/.test(n) && !/\bava(l|is)\b|em favor de (terceiros|controlad|coligad|partes|socios)/.test(n)) nivel = "baixo"; // garantia da própria dívida
+          else if (tema === "Contingências" && /provave(l|is)/.test(n) && !/possive/.test(n)) nivel = "baixo"; // provável já está provisionado
+          if (achados.filter(a => a.tema === tema).length >= 2) continue;
+          achados.push({ tema, nivel, trecho: f.length > 320 ? f.slice(0, 317) + "…" : f, pagina: p });
+        }
+      }
+    }
+    const ord = { alto: 0, medio: 1, baixo: 2 }; achados.sort((a, b) => ord[a.nivel] - ord[b.nivel]);
+    return achados;
+  }
+
+  window.DEM = { ler, extrair, anos, analise, indicadores, bureau, restricoes, notas, IND, _numero: numero, _linha: linha, CAMPOS };
 })();

@@ -82,6 +82,10 @@
     "LGD": "Perda dado o calote (loss given default): parte da dívida que não se recupera. Cai com boas garantias.",
     "Score de bureau": "Pontuação de 0 a 1000 dos birôs de crédito (Serasa, Boa Vista, Quod e outros), com base no Cadastro Positivo e em restrições.",
     "Concentração": "Quanto um cliente pesa no faturamento. Acima de 10% a 15%, a perda dele afeta o caixa da empresa.",
+    "Ciclo de caixa": "Dias entre pagar o fornecedor e receber do cliente: prazo de recebimento + prazo de estoque − prazo de pagamento. Quanto maior, mais capital de giro a empresa precisa.",
+    "Qualidade do lucro": "Caixa gerado pela operação dividido pelo lucro líquido. Perto ou acima de 1, o lucro virou dinheiro; muito abaixo, o lucro ficou preso em clientes e estoques.",
+    "Cobertura de juros": "EBITDA dividido pelas despesas financeiras: quantas vezes a geração de caixa paga os juros. Abaixo de 1,5x é sinal de aperto.",
+    "Bureau de crédito": "Empresa que reúne o histórico de pagamento e as restrições (Serasa, Boa Vista, Quod): score, pendências, protestos, ações e cheques sem fundo.",
   };
 
   /* ================= 1. empréstimo: CET com IOF ================= */
@@ -383,27 +387,34 @@
     return p;
   }
   const SEL = (id, rot, ops, v) => `<label><span>${rot}</span><select id="${id}">${ops.map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  let EXT = { AB: null, NOT: null, BUR: null, arq: "", bur: "" }; // análise de balanço, notas explicativas e bureau lidos dos anexos
+  const NIV = { alto: ["Alto", "var(--hot)"], medio: ["Médio", "var(--ouro, #c9a227)"], baixo: ["Baixo", "inherit"], forte: ["Ponto forte", "var(--ok, #3fb68b)"] };
+  const fmtI = (v, f) => v == null || !isFinite(v) ? "—" : f === "R$" ? brl(Math.round(v)) : f === "%" ? pc(v, 1) : f === "d" ? num(v, 0) + " dias" : num(v, 2) + "x";
+  const varI = (a, b, f) => a == null || b == null || !isFinite(a) || !isFinite(b) ? "—" : f === "%" ? (a - b >= 0 ? "+" : "") + num((a - b) * 100, 1) + " p.p." : f === "d" ? (a - b >= 0 ? "+" : "") + num(a - b, 0) + " dias" : b === 0 ? "—" : (a - b >= 0 ? "+" : "") + num((a - b) / Math.abs(b) * 100, 1) + "%";
   const cre = {
     id: "credito", rotulo: "Análise de crédito de cliente: rating e limite · Tiago",
-    html: () => `<section class="p"><h3>Análise de crédito de cliente</h3>
+    html: () => { EXT = { AB: null, NOT: null, BUR: null, arq: "", bur: "" }; return `<section class="p"><h3>Análise de crédito de cliente</h3>
       <div class="f"><label><span>Cliente</span><input id="cn" type="text" value="Cliente Exemplo S.A."></label>${inp("cs", "Limite solicitado (R$)", 600000)}${inp("cp", "Prazo de pagamento (dias)", 60)}${inp("cv", "Compras previstas por mês (R$)", 250000)}</div>
       <fieldset><legend>Demonstrações do cliente (último ano)</legend>
         <div class="f" data-nohist><label><span>Anexar balanço e DRE (Excel, CSV, PDF ou foto; PDF escaneado e foto passam por OCR)</span><input id="cdf" type="file" accept=".xlsx,.xls,.csv,.txt,.pdf,.png,.jpg,.jpeg,.webp,image/*" multiple></label>
           <label><span>Coluna de valores</span><select id="cdcol"><option value="0">1ª coluna (em geral, o ano mais recente)</option><option value="1">2ª coluna (ano anterior)</option></select></label>
           <label><span>Unidade dos valores</span><select id="cdun"><option value="auto">Detectar no arquivo</option><option value="1">Reais</option><option value="1000">Milhares de reais (R$ mil)</option><option value="1000000">Milhões de reais</option></select></label></div>
-        <div class="relbar" style="margin:6px 0 10px"><button type="button" class="g" id="cbal">Usar a Análise do balancete</button><small id="cdm">Nada é enviado: o arquivo é lido só no navegador.</small></div><div id="cdr"></div>
+        <div class="relbar" style="margin:6px 0 10px"><button type="button" class="g" id="cbal">Usar a Análise do balancete</button><small id="cdm">Nada é enviado: o arquivo é lido só no navegador.</small></div><div id="cdr"></div><div id="cab"></div>
         <div class="f w3">
         ${inp("cr", "Receita líquida anual (R$)", 24000000)}${inp("ce", "EBITDA anual (R$)", 3200000)}${inp("cl", "Lucro líquido anual (R$)", 1300000)}
         ${inp("cpl", "Patrimônio líquido (R$)", 7000000)}${inp("cac", "Ativo circulante (R$)", 9000000)}${inp("cpc", "Passivo circulante (R$)", 5500000)}
         ${inp("cd", "Dívida bancária total (R$)", 4500000)}${inp("cx", "Caixa e aplicações (R$)", 900000)}${inp("cat", "Ativo total (R$)", 16000000)}</div></fieldset>
-      <fieldset><legend>Cadastro e comportamento</legend><div class="f w3">
+      <fieldset><legend>Cadastro e comportamento</legend>
+        <div class="f" data-nohist><label><span>Anexar relatório do bureau (Serasa, Boa Vista, Quod; PDF, foto ou texto)</span><input id="cbf" type="file" accept=".pdf,.txt,.csv,.xlsx,.png,.jpg,.jpeg,.webp,image/*"></label></div>
+        <p class="note" id="cbm">Preenche o score e as restrições a partir das pendências, protestos, ações e cheques sem fundo.</p><div id="cbr"></div>
+        <div class="f w3">
         ${inp("ca", "Anos de atividade", 12)}${inp("cb", "Score de bureau (0 a 1000; vazio se não tiver)", 720)}${inp("cat2", "Atraso médio conosco (dias; vazio se cliente novo)", 3)}
         ${SEL("cre", "Restrições (protestos, negativação, ações)", [["nao", "Nenhuma"], ["poucas", "Poucas e pequenas"], ["relevantes", "Relevantes"]], "nao")}
         ${SEL("cse", "Risco do setor do cliente", [["baixo", "Baixo"], ["medio", "Médio"], ["alto", "Alto"]], "medio")}
         ${inp("cco", "Peso do cliente no nosso faturamento (%)", 8)}</div></fieldset>
       <fieldset><legend>Garantias</legend><div class="f">${SEL("cg", "Tipo", Object.entries(GAR).map(([k, v]) => [k, v[0]]), "nenhuma")}${inp("cgv", "Valor coberto (R$)", 0)}</div></fieldset>
       ${polHtml(polSalva() || POL0)}</section>
-      <section class="p" style="margin-top:16px" aria-live="polite"><h3>Parecer</h3><div id="co"></div>${barra("c")}${glossario(["5 Cs do crédito", "Rating de crédito", "Limite de crédito", "Exposição", "Perda esperada", "PD", "LGD", "Dívida líquida / EBITDA", "Score de bureau", "Concentração"])}</section>${caixa("c")}`,
+      <section class="p" style="margin-top:16px" aria-live="polite"><h3>Parecer</h3><div id="co"></div>${barra("c")}${glossario(["5 Cs do crédito", "Rating de crédito", "Limite de crédito", "Exposição", "Perda esperada", "PD", "LGD", "Dívida líquida / EBITDA", "Score de bureau", "Concentração", "Ciclo de caixa", "Qualidade do lucro", "Cobertura de juros", "Bureau de crédito"])}</section>${caixa("c")}`; },
     calc() {
       const V = id => P(id, 0), vazio = id => String($(id).value).trim() === "";
       const r = { nome: ($("cn").value || "").trim() || "Cliente", sol: V("cs"), prazo: Math.max(0, V("cp")), compras: V("cv"), rec: V("cr"), ebitda: V("ce"), ll: V("cl"), pl: V("cpl"),
@@ -431,6 +442,8 @@
       if (r.pl <= 0) r.travas.push("patrimônio líquido negativo ou zero");
       if (r.ebitda <= 0) r.travas.push("EBITDA negativo ou zero");
       if (r.atraso != null && r.atraso > pol.atraso) r.travas.push(`atraso médio acima de ${num(pol.atraso, 0)} dias`);
+      for (const t of ["Continuidade operacional", "Opinião do auditor", "Recuperação judicial"]) if ((EXT.NOT || []).some(n => n.tema === t && n.nivel === "alto")) r.travas.push(t.toLowerCase() + " (notas explicativas)");
+      if (EXT.BUR && EXT.BUR.itens.some(i => i.id === "falencia" && (i.qtd > 0 || i.valor > 0))) r.travas.push("falência ou recuperação no bureau");
       let ix = pol.rat.findIndex((x, i) => i === 4 || r.nota >= x[0]); if (r.travas.length) ix = Math.max(ix, "ABCDE".indexOf(pol.piso)); // trava: no máximo o piso
       const [, rat, leit] = RAT[ix], [, pd, fpl, fmes] = pol.rat[ix]; Object.assign(r, { rat, leit, pd });
       r.necessidade = r.compras * (r.prazo / 30 + pol.folga / 30); // compras no prazo + folga
@@ -455,7 +468,41 @@
       $("co").innerHTML = `<p class="big" style="color:${cor}">Rating ${r.rat} · ${brl(r.aprovado)}</p><p class="sub">${esc(r.decisao)}. ${esc(r.leit)}, nota ${r.nota} de 100.${r.travas.length ? ` Travado em ${r.pol.piso} ou pior por: ${esc(r.travas.join(", "))}.` : ""}${polSalva() ? " Política da empresa." : ""}</p>
         <div class="kpi"><div><span>${dica("Limite de crédito", "Limite sugerido")}</span><b>${brl(r.sugerido)}</b></div><div><span>${dica("Exposição", "Necessidade")}</span><b>${brl(r.necessidade)}</b></div><div><span>${dica("Perda esperada")}</span><b>${brl(r.pe)}</b></div><div><span>${dica("Dívida líquida / EBITDA")}</span><b>${r.dle == null ? "—" : num(r.dle, 2) + "x"}</b></div></div>${T3(t[0], t.slice(1))}`;
     },
-    rel() {
+    rel() { const base = this.relCredito(); return EXT.AB || EXT.BUR || (EXT.NOT && EXT.NOT.length) ? this.relExecutivo(base) : base; },
+    relExecutivo(o) {
+      const r = this.calc(), AB = EXT.AB, NOT = EXT.NOT || [], B = EXT.BUR, ord = { alto: 0, medio: 1, baixo: 2, forte: 3 };
+      const ap = [...(AB ? AB.apontamentos.map(a => ({ ...a, origem: "Balanço" })) : []), ...NOT.filter(n => n.nivel !== "baixo").map(n => ({ nivel: n.nivel, tema: n.tema, texto: `nota explicativa (pág. ${n.pagina}): ${n.trecho}`, origem: "Notas" }))];
+      if (B) { if (B.total > 0 || B.qtd > 0) ap.push({ nivel: $("cre").value === "relevantes" ? "alto" : "medio", tema: "Bureau", texto: `${B.qtd} restrição(ões) somando ${brl(B.total)} (${B.itens.filter(i => i.qtd || i.valor).map(i => i.nome.toLowerCase()).join(", ")}).`, origem: "Bureau" });
+        else ap.push({ nivel: "forte", tema: "Bureau", texto: "Nada consta no bureau (pendências, protestos, ações e cheques sem fundo).", origem: "Bureau" });
+        if (B.score != null && B.score < 400) ap.push({ nivel: "alto", tema: "Bureau", texto: `Score baixo (${B.score}).`, origem: "Bureau" }); }
+      for (const t of r.travas) ap.push({ nivel: "alto", tema: "Trava do rating", texto: `O rating foi limitado por ${t}.`, origem: "Crédito" });
+      ap.sort((x, y) => ord[x.nivel] - ord[y.nivel]);
+      const riscos = ap.filter(a => a.nivel !== "forte"), top = riscos.slice(0, 5), fortes = ap.filter(a => a.nivel === "forte");
+      const nAlto = ap.filter(a => a.nivel === "alto").length, nMed = ap.filter(a => a.nivel === "medio").length;
+      const lin = a => `- ${NIV[a.nivel][0]} · ${a.tema}: ${a.texto}`;
+      const secoes = [{ titulo: "Principais apontamentos", texto: (top.length ? top.map(lin).join("\n") : "- Nenhum apontamento de risco.") + (fortes.length ? "\n\nPontos fortes:\n\n" + fortes.slice(0, 4).map(lin).join("\n") : "") }];
+      if (AB) { const A = AB.A, Bb = AB.B, [ra, rb] = AB.rotulos, f = (k, fm) => fmtI(A[k], fm);
+        secoes.push({ titulo: "Análise de balanço", texto: `Em ${ra}, receita líquida de ${f("rl", "R$")}${Bb ? ` (${varI(A.rl, Bb.rl, "R$")} sobre ${rb})` : ""}, EBITDA de ${f("ebitda", "R$")} (margem ${f("me", "%")}) e lucro líquido de ${f("ll", "R$")} (margem ${f("ml", "%")}).\n\nLiquidez corrente de ${f("lc", "x")}, endividamento geral de ${f("endiv", "%")} e dívida líquida de ${f("dle", "x")} o EBITDA${A.cob != null ? `; o EBITDA cobre ${f("cob", "x")} as despesas financeiras` : ""}.${A.ciclo != null ? ` Ciclo de caixa de ${f("ciclo", "d")} (recebimento ${f("pmr", "d")}, estoques ${f("pme", "d")}, pagamento ${f("pmp", "d")}).` : ""}${A.fco != null ? ` A operação gerou ${f("fco", "R$")} de caixa, ${f("qual", "x")} o lucro.` : ""}` }); }
+      secoes.push({ titulo: "Análise de crédito", texto: o.analise });
+      if (B) secoes.push({ titulo: "Bureau de crédito", texto: `Relatório ${EXT.bur}: score ${B.score ?? "não informado"}${B.pinad != null ? `, probabilidade de inadimplência de ${pc(B.pinad, 1)}` : ""}. ${B.total > 0 || B.qtd > 0 ? `${B.qtd} restrição(ões) somando ${brl(B.total)}.` : "Nada consta."} Na análise de crédito, as restrições entraram como "${{ nao: "nenhuma", poucas: "poucas e pequenas", relevantes: "relevantes" }[$("cre").value]}".` });
+      if (EXT.NOT) secoes.push({ titulo: "Notas explicativas e parecer do auditor", texto: NOT.length ? NOT.map(n => `- ${NIV[n.nivel][0]} · ${n.tema} (pág. ${n.pagina}): ${n.trecho}`).join("\n") : "Nenhum ponto de risco encontrado nas notas explicativas lidas." });
+      const graf = [o.graficos[0]];
+      if (AB && AB.B) graf.push({ tipo: "colunas", titulo: `Evolução: ${AB.rotulos[1]} x ${AB.rotulos[0]}`, unidade: "R$", rotulos: ["Receita líquida", "EBITDA", "Lucro líquido", "Dívida bancária"], series: [{ nome: AB.rotulos[1], valores: ["rl", "ebitda", "ll", "div"].map(k => AB.B[k]) }, { nome: AB.rotulos[0], valores: ["rl", "ebitda", "ll", "div"].map(k => AB.A[k]) }] });
+      if (AB && AB.A.ciclo != null) graf.push({ tipo: "barras", titulo: "Prazos médios e ciclo de caixa (dias)", unidade: "dias", rotulos: ["Recebimento", "Estoques", "Pagamento", "Ciclo de caixa"], series: [...(AB.B && AB.B.ciclo != null ? [{ nome: AB.rotulos[1], valores: ["pmr", "pme", "pmp", "ciclo"].map(k => Math.round(AB.B[k])) }] : []), { nome: AB.rotulos[0], valores: ["pmr", "pme", "pmp", "ciclo"].map(k => Math.round(AB.A[k])) }] });
+      graf.push(o.graficos[1]);
+      const tabelas = [o.tabela];
+      if (AB) tabelas.push({ titulo: "Indicadores do balanço", colunas: ["Indicador", ...(AB.B ? [AB.rotulos[1]] : []), AB.rotulos[0], ...(AB.B ? ["Variação"] : [])],
+        linhas: AB.IND.filter(([k]) => AB.A[k] != null || (AB.B && AB.B[k] != null)).map(([k, n, f]) => [n, ...(AB.B ? [fmtI(AB.B[k], f)] : []), fmtI(AB.A[k], f), ...(AB.B ? [varI(AB.A[k], AB.B[k], f)] : [])]) });
+      tabelas.push({ titulo: "Apontamentos", colunas: ["Nível", "Origem", "Tema", "Apontamento"], linhas: ap.map(a => [NIV[a.nivel][0], a.origem, a.tema, a.texto]) });
+      if (B) tabelas.push({ titulo: "Bureau de crédito", colunas: ["Item", "Quantidade", "Valor"], linhas: [...(B.score != null ? [["Score", String(B.score), B.pinad != null ? "inadimplência " + pc(B.pinad, 1) : ""]] : []), ...B.itens.map(i => [i.nome, String(i.qtd || 0), i.valor ? brl(i.valor) : "nada consta"]), ["Total", String(B.qtd), brl(B.total)]] });
+      return { ...o, analise: "", titulo: `Relatório executivo de crédito: ${r.nome}`,
+        resumo: `${o.resumo} ${nAlto + nMed ? `A análise encontrou ${nAlto} apontamento(s) de risco alto e ${nMed} de risco médio${top.length ? `; os principais: ${top.slice(0, 3).map(a => a.tema.toLowerCase() + " (" + NIV[a.nivel][0].toLowerCase() + ")").join(", ")}` : ""}.` : "A análise não encontrou apontamentos de risco alto ou médio."}`,
+        secoes, graficos: graf, tabela: null, tabelas,
+        verificar: [...o.verificar, ...(EXT.AB ? ["Números lidos dos anexos: confira com o documento (a tabela da tela mostra a linha usada)"] : []), ...(NOT.length ? ["Ler as notas explicativas completas citadas nos apontamentos"] : []), ...(B ? ["Bureau: confira a data da consulta e se as restrições já foram baixadas"] : [])],
+        glossario: [...o.glossario, ...["Ciclo de caixa", "Qualidade do lucro", "Cobertura de juros", "Bureau de crédito"].map(G)],
+        fontes: [...o.fontes, { nome: "Análise de balanço (Rafael · Controladoria; Henrique · Riscos): indicadores de liquidez, endividamento, rentabilidade, prazos e DFC (CPC 03 e CPC 26); notas explicativas e relatório do auditor (NBC TA 700, 705, 706 e 570)" }] };
+    },
+    relCredito() {
       const r = this.calc(), t = this.tabela(r), fr = r.cs.filter(x => x[1] < 0.5).map(x => x[0].toLowerCase()), fo = r.cs.filter(x => x[1] >= 0.75).map(x => x[0].toLowerCase());
       const cond = { A: ["Limite revisto a cada 12 meses ou se o atraso passar de 15 dias."], B: ["Revisão semestral do limite e das demonstrações.", "Bloqueio de novos pedidos com atraso acima de 15 dias."],
         C: ["Revisão trimestral; pedir balancete atualizado.", "Considerar garantia (duplicatas ou seguro de crédito) para passar do limite.", "Bloqueio com atraso acima de 10 dias."],
@@ -487,9 +534,44 @@
         $("cdr").innerHTML = `<div class="scroll"><table class="mem"><thead><tr><th>Campo</th><th>Linha usada no arquivo</th><th>Valor</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>
           ${conf ? `<div class="scroll"><table class="mem" id="cdconf"><thead><tr><th>Conferência pelos totais</th><th>Soma</th><th>Total no arquivo</th><th>Resultado</th></tr></thead><tbody>${conf}</tbody></table></div>` : ""}
           <p class="note">${ach} de 9 campos preenchidos a partir de ${esc(demNome)} · valores em ${uTxt}${un === "auto" ? " (detectado)" : ""}. Confira cada linha; os campos continuam editáveis abaixo.${r.nota.map(n => " " + esc(n)).join("")}</p>`;
+        try {
+          const D = DEM.anos(demRows), esc2 = t => { if (!t) return t; const o = {}; for (const k in t) o[k] = t[k] == null ? null : t[k] * fator; return o; };
+          D.atual.todos = esc2(D.atual.todos); if (D.anterior) D.anterior.todos = esc2(D.anterior.todos);
+          EXT.AB = DEM.analise(D); EXT.NOT = DEM.notas(demRows); EXT.arq = demNome; pintarAB();
+          const emp = demRows.slice(0, 15).map(c => c.join(" ").trim()).find(t => /\b(S\.?\s?A\.?|Ltda\.?|EIRELI|Sociedade Anônima)(\s|$)/i.test(t) && t.length < 90);
+          if (emp && /^Cliente Exemplo/.test($("cn").value)) $("cn").value = emp.replace(/\s*[·|-]\s*CNPJ.*$/i, "").trim();
+        } catch (e) { EXT.AB = null; EXT.NOT = null; $("cab").innerHTML = `<p class="note">Não deu para montar a análise de balanço: ${esc(e.message || "")}</p>`; }
         $("cdm").textContent = ach ? "Demonstrações lidas." : "Não reconheci as linhas. Confira se o arquivo tem os nomes das contas (ex.: Receita líquida, Patrimônio líquido).";
         go();
       };
+      const pintarAB = () => {
+        const AB = EXT.AB, NOT = EXT.NOT || []; if (!AB) { $("cab").innerHTML = ""; return; }
+        const [ra, rb] = AB.rotulos, lin = AB.IND.filter(([k]) => AB.A[k] != null || (AB.B && AB.B[k] != null));
+        const badge = n => `<b style="color:${NIV[n][1]}">${NIV[n][0]}</b>`;
+        $("cab").innerHTML = `<h4 style="margin:14px 0 6px">Análise de balanço</h4>
+          <div class="scroll"><table class="mem" id="cabt"><thead><tr><th>Indicador</th>${AB.B ? `<th>${esc(rb)}</th>` : ""}<th>${esc(ra)}</th>${AB.B ? "<th>Variação</th>" : ""}</tr></thead><tbody>
+          ${lin.map(([k, n, f]) => `<tr><td>${esc(n)}</td>${AB.B ? `<td>${fmtI(AB.B[k], f)}</td>` : ""}<td>${fmtI(AB.A[k], f)}</td>${AB.B ? `<td>${varI(AB.A[k], AB.B[k], f)}</td>` : ""}</tr>`).join("")}</tbody></table></div>
+          <h4 style="margin:12px 0 6px">Apontamentos</h4><ul id="caap">${AB.apontamentos.map(a => `<li>${badge(a.nivel)} · ${esc(a.tema)}: ${esc(a.texto)}</li>`).join("") || "<li>Nenhum apontamento.</li>"}</ul>
+          <h4 style="margin:12px 0 6px">Notas explicativas e parecer do auditor</h4>${NOT.length ? `<ul id="canot">${NOT.map(n => `<li>${badge(n.nivel)} · <b>${esc(n.tema)}</b> (pág. ${n.pagina}): ${esc(n.trecho)}</li>`).join("")}</ul>` : `<p class="note" id="canot">Nenhum ponto de risco encontrado nas notas (ou o arquivo não tem notas explicativas).</p>`}
+          <p class="note">Apontamentos por régua indicativa da equipe; leia o trecho completo da nota antes de decidir.</p>`;
+      };
+      $("cbf").addEventListener("change", async e => {
+        const f = e.target.files[0]; if (!f) return; $("cbm").textContent = "Lendo " + f.name + "…";
+        try {
+          const L = await DEM.ler(f, t => { $("cbm") && ($("cbm").textContent = t); }), b = DEM.bureau(L);
+          if (!b.achou) { EXT.BUR = null; $("cbr").innerHTML = ""; $("cbm").textContent = "Não reconheci o relatório do bureau: confira se tem score e pendências."; e.target.value = ""; return; }
+          EXT.BUR = b; EXT.bur = f.name;
+          if (b.score != null) $("cb").value = b.score;
+          const rs = DEM.restricoes(b, P("cr", 0)); if (rs) $("cre").value = rs;
+          $("cbr").innerHTML = `<div class="scroll"><table class="mem" id="cbt"><thead><tr><th>Item do bureau</th><th>Quantidade</th><th>Valor</th></tr></thead><tbody>
+            ${b.score != null ? `<tr><td>Score</td><td>${b.score}</td><td>${b.pinad != null ? "inadimplência " + pc(b.pinad, 1) : ""}</td></tr>` : ""}
+            ${b.itens.map(i => `<tr><td>${esc(i.nome)}</td><td>${i.qtd || (i.valor ? "—" : "0")}</td><td>${i.valor ? brl(i.valor) : "nada consta"}</td></tr>`).join("")}
+            <tr><td><b>Total de restrições</b></td><td>${b.qtd}</td><td><b>${brl(b.total)}</b></td></tr></tbody></table></div>`;
+          $("cbm").textContent = `${f.name}: score ${b.score ?? "não encontrado"}; restrições classificadas como "${{ nao: "nenhuma", poucas: "poucas e pequenas", relevantes: "relevantes" }[rs] || "—"}" (régua: relevantes se houver falência, recuperação ou cheque sem fundo, ou soma acima de R$ 50 mil ou 2% da receita). Confira e ajuste.`;
+          go();
+        } catch (err) { $("cbm").textContent = (err && err.message) || "Não deu para abrir o arquivo."; }
+        e.target.value = "";
+      });
       $("cdf").addEventListener("change", async e => {
         const fs = [...e.target.files]; if (!fs.length) return; $("cdm").textContent = "Lendo " + (fs.length > 1 ? fs.length + " arquivos" : fs[0].name) + "…";
         try { demRows = []; let oc = null; for (const f of fs) { const L = await DEM.ler(f, t => { $("cdm") && ($("cdm").textContent = t); }); demRows.push(...L); if (L.ocr) oc = oc ? { paginas: oc.paginas + L.ocr.paginas, conf: (oc.conf + L.ocr.conf) / 2 } : L.ocr; } demRows.ocr = oc; demNome = fs.map(f => f.name).join(", "); aplicarDem(); }
