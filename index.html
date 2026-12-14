@@ -317,7 +317,8 @@ details.gls dt{font-weight:600}details.gls dd{margin:0;color:var(--mut)}
 <footer class="rod"><div class="in"><span><b>Bússola</b> · especialistas em finanças, fiscal, comex, jurídico e operações</span>
   <nav><a href="https://bussola-app.github.io/">App</a><a href="https://bussola-app.github.io/especialistas/">Versão com especialistas</a><a href="https://github.com/bussola-app/bussola-app.github.io">Código</a></nav>
   <small>Informação de apoio. Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</small></div></footer>
-<script src="relatorio.js?v=6"></script>
+<script src="relatorio.js?v=8"></script>
+<script src="balancete.js?v=2"></script>
 
 <script>
 {
@@ -356,7 +357,7 @@ const IC={
  especialistas:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="13" cy="13" r="5"/><circle cx="27" cy="13" r="5" fill="#f4b41a" stroke="none"/><path d="M4 34c1-7 5-10 9-10s8 3 9 10M18 34c1-7 5-10 9-10s8 3 9 10"/></svg>'
 };
 const MOD=[
- ["ferramentas","Ferramentas","Calculadoras prontas: custo de importação, Ex-tarifário, frete."],
+ ["ferramentas","Ferramentas","Calculadoras prontas: custo de importação, Ex-tarifário, frete e análise do balancete (DRE, balanço e indicadores)."],
  ["legislacao","Legislação","O que a lei diz, o artigo e o link da fonte oficial."],
  ["processos","Desenho de processo","Raias, etapas, sistemas e controles de um processo."],
  ["documentos","Documentos","Rascunho de contrato, política, parecer ou e-mail."],
@@ -421,8 +422,10 @@ const GLOSS={
  "W/M":"Weight or measure: no marítimo fracionado, cobra-se por tonelada ou por metro cúbico, o que for maior."
 };
 const dica=(t,rot)=>GLOSS[t]?`<span class="dica" tabindex="0" data-d="${esc(GLOSS[t])}">${esc(rot??t)}</span>`:esc(rot??t);
+if(window.BAL)Object.assign(GLOSS,BAL.GLOSS);
 const q=t=>GLOSS[t]?`<span class="dica q" tabindex="0" role="note" aria-label="${esc(t+": "+GLOSS[t])}" data-d="${esc(GLOSS[t])}">?</span>`:"";
 const glossario=L=>`<details class="gls"><summary>O que significa cada termo</summary><dl>${L.filter(t=>GLOSS[t]).map(t=>`<dt>${esc(t)}</dt><dd>${esc(GLOSS[t])}</dd>`).join("")}</dl></details>`;
+if(window.BAL)BAL.usar({$,esc,brl,num,dica,glossario});
 document.addEventListener("click",e=>{const d=e.target.closest(".dica");if(d){e.preventDefault();d.focus()}});
 const ladoDica=e=>{const d=e.target.closest&&e.target.closest(".dica");if(d)d.classList.toggle("dir",d.getBoundingClientRect().left>innerWidth/2)};document.addEventListener("mouseover",ladoDica);document.addEventListener("focusin",ladoDica);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -756,11 +759,13 @@ ${rotaMsg()}
 <div class="tools" role="group" aria-label="Ferramenta">
   <button type="button" data-t="importacao">Importação: NCM, tributos e custo · Marina</button>
   <button type="button" data-t="cubagem">Peso taxável do frete · Marina</button>
+  <button type="button" data-t="balancete">Análise do balancete: DRE, balanço e indicadores · Rafael</button>
 </div>
 <div id="tw"></div>
 <p class="note">Próximas: caixa de 13 semanas e covenants (Helena), markup e custo-padrão (Otávio), folha e rescisão (Fernanda), frete rodoviário e piso ANTT (Diego).</p>
 </main>`;
 const T={};
+T.balancete=()=>window.BAL?BAL.html():`<p class="sub">Não deu para carregar a análise do balancete. Recarregue a página.</p>`;T.balancete.on=()=>{if(window.BAL)BAL.on()};
 T.importacao=()=>`
 <p class="note" id="prog" style="margin:0 0 10px"></p>
 <section class="p" style="margin-bottom:16px"><h3>1. Mercadoria e classificação fiscal</h3>
@@ -944,7 +949,7 @@ T.cubagem.on=()=>{
 V.ferramentas.on=()=>{
   const abrir=t=>{for(const b of document.querySelectorAll("[data-t]"))b.setAttribute("aria-pressed",b.dataset.t===t);$("tw").innerHTML=T[t]();T[t].on();store.set("ferramenta",t)};
   document.querySelector(".tools").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t)abrir(t.dataset.t)});
-  abrir(pend.ferramenta&&T[pend.ferramenta]?pend.ferramenta:(store.get("ferramenta")||"importacao"));pend.ferramenta=null;
+  abrir(pend.ferramenta&&T[pend.ferramenta]?pend.ferramenta:(T[store.get("ferramenta")]?store.get("ferramenta"):"importacao"));pend.ferramenta=null;
 };
 
 /* Módulos com o especialista (Claude) */

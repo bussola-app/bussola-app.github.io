@@ -50,3 +50,6 @@ O painel traz Selic, CDI, TJLP, IPCA, IGP-M e INCC (12 meses), PTAX de dólar, e
 - `relatorio.js` monta o relatório na tela e gera o `.docx` e o PDF no próprio navegador, sem biblioteca externa e sem enviar dados a servidor.
 - A calculadora de importação gera o mesmo relatório (também no GitHub Pages, sem o especialista).
 - No claude.ai, o download usa a capacidade `downloads` do artifact.
+
+## Análise do balancete
+Em Ferramentas, "Análise do balancete" lê o balancete exportado do ERP (CSV ou Excel, com código, descrição e saldo; saldos com D/C, com sinal ou sem sinal) e monta DRE, balanço patrimonial e indicadores (margens, liquidez, endividamento, prazos médios, ciclo financeiro, dívida líquida/EBITDA, ROE e ROA), com relatório em Word e PDF. A classificação das contas é automática e pode ser ajustada na tela. O arquivo é processado só no navegador (`balancete.js`): nada é enviado nem guardado.

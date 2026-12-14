@@ -19,14 +19,16 @@ function normalizar(r) {
     titulo: S(r.titulo) || "Relatório", resumo: S(r.resumo), analise: S(r.analise),
     destaques: A(r.destaques).filter(d => d && d.rotulo && d.valor != null && d.valor !== "").slice(0, 4).map(d => ({ rotulo: S(d.rotulo), valor: S(d.valor) })),
     secoes: A(r.secoes).filter(s => s && (s.titulo || s.texto)).map(s => ({ titulo: S(s.titulo), texto: S(s.texto) })),
-    tabela: null, graficos: [],
+    tabela: null, tabelas: [], graficos: [],
     recomendacoes: A(r.recomendacoes).map(S).filter(Boolean), verificar: A(r.verificar).map(S).filter(Boolean),
     glossario: A(r.glossario).filter(g => g && g.termo && g.significado).slice(0, 15).map(g => ({ termo: S(g.termo), significado: S(g.significado) })),
     fontes: A(r.fontes).map(f => typeof f === "string" ? { nome: f } : f).filter(f => f && (f.nome || f.url)).map(f => ({ nome: S(f.nome) || S(f.url), url: /^https:\/\//.test(S(f.url)) ? S(f.url) : "" }))
   };
-  const t = r.tabela;
-  if (t && A(t.colunas).length && A(t.linhas).length)
-    o.tabela = { titulo: S(t.titulo) || "Tabela", colunas: t.colunas.map(S), linhas: t.linhas.filter(Array.isArray).slice(0, 60).map(l => t.colunas.map((_, i) => S(l[i]))) };
+  // "tabela" (uma) ou "tabelas" (até 4): todas viram o.tabelas; o.tabela fica com a primeira
+  for (const t of [r.tabela, ...A(r.tabelas)].slice(0, 4))
+    if (t && A(t.colunas).length && A(t.linhas).length)
+      o.tabelas.push({ titulo: S(t.titulo) || "Tabela", colunas: t.colunas.map(S), linhas: t.linhas.filter(Array.isArray).slice(0, 80).map(l => t.colunas.map((_, i) => S(l[i]))) });
+  o.tabela = o.tabelas[0] || null;
   for (const g of A(r.graficos)) {
     if (!g || !A(g.rotulos).length || !A(g.series).length) continue;
     const rot = g.rotulos.map(S).slice(0, 24);
@@ -120,7 +122,7 @@ function imagem(g, tipo) {
 }
 
 /* tópicos do sumário: os títulos de seção, na ordem em que aparecem (tela, Word e PDF) */
-const topicos = o => [o.resumo && "Resumo", o.analise && "Análise", ...o.secoes.map(x => x.titulo), o.tabela && o.tabela.titulo,
+const topicos = o => [o.resumo && "Resumo", o.analise && "Análise", ...o.secoes.map(x => x.titulo), ...o.tabelas.map(t => t.titulo),
   o.recomendacoes.length && "Recomendações", o.verificar.length && "Pontos a verificar", o.glossario.length && "Glossário", o.fontes.length && "Fontes"].filter(Boolean);
 
 /* ---------- 3. relatório na tela ---------- */
@@ -157,7 +159,7 @@ function html(o, m) {
   ${sec("Análise", par(o.analise))}
   ${o.graficos.slice(1).map((g, i) => fig(g, i + 1)).join("")}
   ${o.secoes.map(s => `<section>${s.titulo ? `<h3>${esc(s.titulo)}</h3>` : ""}${par(s.texto)}</section>`).join("")}
-  ${o.tabela ? `<section><h3>${esc(o.tabela.titulo)}</h3>${tab(o.tabela.colunas, o.tabela.linhas)}</section>` : ""}
+  ${o.tabelas.map(t => `<section><h3>${esc(t.titulo)}</h3>${tab(t.colunas, t.linhas)}</section>`).join("")}
   ${sec("Recomendações", lista(o.recomendacoes))}${sec("Pontos a verificar", lista(o.verificar))}
   ${o.glossario.length ? `<section><h3>Glossário</h3><dl>${o.glossario.map(g => `<dt>${esc(g.termo)}</dt><dd>${esc(g.significado)}</dd>`).join("")}</dl></section>` : ""}
   ${o.fontes.length ? `<section class="rel-f"><h3>Fontes</h3><ul>${o.fontes.map(f => `<li>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nome)}</a>` : esc(f.nome)}</li>`).join("")}</ul></section>` : ""}
@@ -184,7 +186,7 @@ function texto(o, m) {
   if (o.analise) L.push("", "ANÁLISE", o.analise);
   for (const g of o.graficos) L.push("", g.titulo.toUpperCase() + (g.unidade ? " (" + g.unidade + ")" : ""), ["", ...g.series.map(s => s.nome)].join("\t"), ...g.rotulos.map((r, i) => [r, ...g.series.map(s => s.valores[i] ?? "")].join("\t")));
   for (const s of o.secoes) L.push("", (s.titulo || "").toUpperCase(), s.texto);
-  if (o.tabela) L.push("", (o.tabela.titulo || "TABELA").toUpperCase(), o.tabela.colunas.join("\t"), ...o.tabela.linhas.map(l => l.join("\t")));
+  for (const t of o.tabelas) L.push("", t.titulo.toUpperCase(), t.colunas.join("\t"), ...t.linhas.map(l => l.join("\t")));
   if (o.recomendacoes.length) L.push("", "RECOMENDAÇÕES", ...o.recomendacoes.map(x => "- " + x));
   if (o.verificar.length) L.push("", "PONTOS A VERIFICAR", ...o.verificar.map(x => "- " + x));
   if (o.glossario.length) L.push("", "GLOSSÁRIO", ...o.glossario.map(g => g.termo + ": " + g.significado));
@@ -242,7 +244,7 @@ async function docx(o, m) {
   if (o.analise) b += wp("Análise", { st: "Heading1" }) + wtexto(o.analise);
   o.graficos.slice(1).forEach((_, i) => b += gW(i + 1));
   for (const s of o.secoes) b += (s.titulo ? wp(s.titulo, { st: "Heading1" }) : "") + wtexto(s.texto);
-  if (o.tabela) b += wp(o.tabela.titulo, { st: "Heading1" }) + wtab(o.tabela.colunas, o.tabela.linhas);
+  for (const t of o.tabelas) b += wp(t.titulo, { st: "Heading1" }) + wtab(t.colunas, t.linhas);
   for (const [t, L] of [["Recomendações", o.recomendacoes], ["Pontos a verificar", o.verificar]]) if (L.length) b += wp(t, { st: "Heading1" }) + L.map(x => wp("• " + x, { ind: 1 })).join("");
   if (o.glossario.length) b += wp("Glossário", { st: "Heading1" }) + o.glossario.map(g => `<w:p><w:pPr><w:ind w:left="360" w:hanging="220"/></w:pPr>${run("• " + g.termo + ": ", { b: 1, c: "143D59" })}${run(g.significado)}</w:p>`).join("");
   if (o.fontes.length) b += wp("Fontes", { st: "Heading1" }) + o.fontes.map(f => wp("• " + f.nome + (f.url ? " — " + f.url : ""), { ind: 1, sz: 18 })).join("");
@@ -354,14 +356,14 @@ async function pdf(o, m) {
   }
   if (o.destaques.length) {
     const n = o.destaques.length, w = (LW - (n - 1) * 8) / n, h = 50; cabe(h + 6);
-    o.destaques.forEach((d, i) => { const x = M + i * (w + 8); R(x, y - h, w, h, "#f1f4f7"); T(quebra(win(d.rotulo), 8, false, w - 16)[0], x + 8, y - 15, 8, false, MUT); T(quebra(win(d.valor), 13, true, w - 16)[0], x + 8, y - 36, 13, true, NAVY) });
+    o.destaques.forEach((d, i) => { const x = M + i * (w + 8); R(x, y - h, w, h, "#f1f4f7"); T(quebra(win(d.rotulo), 8, false, w - 16)[0], x + 8, y - 15, 8, false, MUT); let fs = 13; while (fs > 8 && larg(win(d.valor), fs, true) > w - 16) fs -= 0.5; T(quebra(win(d.valor), fs, true, w - 16)[0], x + 8, y - 36, fs, true, NAVY) });
     y -= h + 10;
   }
   if (o.graficos.length) grafico(0);
   if (o.analise) { titulo("Análise"); texto(o.analise) }
   o.graficos.slice(1).forEach((_, i) => grafico(i + 1));
   for (const s of o.secoes) { if (s.titulo) titulo(s.titulo); texto(s.texto) }
-  if (o.tabela) { titulo(o.tabela.titulo); tabela(o.tabela.colunas, o.tabela.linhas) }
+  for (const t of o.tabelas) { titulo(t.titulo); tabela(t.colunas, t.linhas) }
   for (const [t, L] of [["Recomendações", o.recomendacoes], ["Pontos a verificar", o.verificar]]) if (L.length) { titulo(t); L.forEach(x => para(x, { ind: 14, marca: "•", depois: 2 })) }
   if (o.glossario.length) { titulo("Glossário"); o.glossario.forEach(g => para(g.termo + ": " + g.significado, { sz: 10, ind: 14, marca: "•", depois: 3 })) }
   if (o.fontes.length) { titulo("Fontes"); o.fontes.forEach(f => para(f.nome + (f.url ? " — " + f.url : ""), { sz: 9, ind: 14, marca: "•", depois: 2 })) }
