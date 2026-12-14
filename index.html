@@ -245,6 +245,7 @@ table.mem{width:100%;border-collapse:collapse;font-size:13.5px}
 .rel p{margin:0 0 10px;max-width:72ch}
 .rel ul,.rel ol{margin:0 0 10px;padding-left:22px}.rel li{margin:3px 0}
 .rel a{color:#1a5fb4}
+.r26,.r27{display:contents}.r26[hidden],.r27[hidden],.chk[hidden]{display:none}
 .rel-s{background:#f1f4f7;border-radius:6px;padding:12px 18px;margin-top:4px}.rel-s h3{font-size:15px;margin:0 0 4px}
 .rel-s ol{margin:0;padding-left:22px;columns:2 220px;column-gap:28px}.rel-s li{break-inside:avoid;margin:0}
 .rel-s button{background:none;border:0;border-radius:0;padding:4px 0;min-height:34px;color:#1a5fb4;font:500 14.5px var(--t);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(26,95,180,.35);text-underline-offset:3px}
@@ -314,7 +315,7 @@ details.gls dt{font-weight:600}details.gls dd{margin:0;color:var(--mut)}
 <footer class="rod"><div class="in"><span><b>Bússola</b> · especialistas em finanças, fiscal, comex, jurídico e operações</span>
   <nav><a href="https://bussola-app.github.io/">App</a><a href="https://bussola-app.github.io/especialistas/">Versão com especialistas</a><a href="https://github.com/bussola-app/bussola-app.github.io">Código</a></nav>
   <small>Informação de apoio. Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</small></div></footer>
-<script src="relatorio.js?v=5"></script>
+<script src="relatorio.js?v=6"></script>
 
 <script>
 {
@@ -384,7 +385,11 @@ const GLOSS={
  "Anexo II":"Lista de exceções à TEC: alíquota de II que o Brasil aplica no lugar da TEC para algumas NCMs.",
  "II":"Imposto de Importação (federal), calculado sobre o valor aduaneiro.",
  "IPI":"Imposto sobre Produtos Industrializados (federal). Na importação, incide sobre o valor aduaneiro mais o II.",
- "PIS/COFINS-Importação":"Contribuições federais cobradas na importação sobre o valor aduaneiro (Lei 10.865/2004). A partir de 2027 a CBS as substitui.",
+ "PIS/COFINS-Importação":"Contribuições federais cobradas na importação sobre o valor aduaneiro (Lei 10.865/2004). Valem até 31/12/2026: a partir de 2027 a CBS as substitui (EC 132, ADCT art. 126).",
+ "CBS":"Contribuição sobre Bens e Serviços (federal, LC 214/2025). Substitui PIS/COFINS a partir de 2027. Na importação incide sobre o valor aduaneiro mais II, taxa do Siscomex e AFRMM, sem IPI nem ICMS na base (art. 69). Gera crédito no regime regular, inclusive no Lucro Presumido.",
+ "IBS":"Imposto sobre Bens e Serviços (estados e municípios, LC 214/2025). Em 2027 e 2028 é cobrado a 0,1% (0,05% estadual e 0,05% municipal); a partir de 2029 substitui aos poucos o ICMS e o ISS.",
+ "Regras de 2027":"De 2027 em diante: PIS/COFINS extintos e trocados pela CBS; IBS de 0,1%; IPI zerado, exceto produtos com industrialização incentivada na Zona Franca de Manaus (EC 132, ADCT arts. 126 e 127). Vale a data do registro da declaração.",
+ "Alíquota de referência":"Alíquota da CBS e do IBS fixada por resolução do Senado (LC 214, art. 18). Enquanto não houver número publicado, a calculadora usa uma estimativa editável.",
  "ICMS":"Imposto estadual. Na importação é calculado por dentro: o próprio ICMS entra na base de cálculo.",
  "AFRMM":"Adicional ao Frete para Renovação da Marinha Mercante: 8% do frete marítimo de longo curso.",
  "Taxa do Siscomex":"Taxa de uso do sistema de comércio exterior: valor fixo por declaração mais um valor por adição.",
@@ -400,7 +405,7 @@ const GLOSS={
  "Crédito":"Tributo pago na importação que pode ser abatido nos impostos a pagar depois. Depende do regime tributário.",
  "Custo líquido":"Desembolso menos os créditos: o valor que vai para o estoque.",
  "Fator de nacionalização":"Custo líquido dividido pela fatura em reais. Ex.: 1,34 significa que a mercadoria custa 34% a mais depois de nacionalizada.",
- "Lucro Real / Presumido":"Regimes de apuração do IR. No Real há crédito de PIS/COFINS; no Presumido, não.",
+ "Lucro Real / Presumido":"Regimes de apuração do IR. Até 2026, só o Lucro Real credita PIS/COFINS. A partir de 2027 a CBS e o IBS dão crédito nos dois regimes (regime regular, LC 214 art. 78); só o Simples Nacional fica de fora.",
  "Peso cubado":"Peso calculado pelo volume da carga. O frete é cobrado pelo maior entre o peso real e o cubado.",
  "W/M":"Weight or measure: no marítimo fracionado, cobra-se por tonelada ou por metro cúbico, o que for maior."
 };
@@ -447,7 +452,7 @@ Pedido: ${q}`,{modelTier:"quick"});
 }
 
 /* ---------- pedir ao especialista ---------- */
-const CTX={marina:"Use a skill comex-br: valor aduaneiro = FOB+frete+seguro+capatazia; II sobre o VA (TEC; Ex-tarifário reduz para BK/BIT sem similar nacional, Res. Gecex 512/2023); IPI sobre VA+II; PIS-Imp 2,10% e COFINS-Imp 9,65% sobre o VA (regra geral, Lei 10.865/2004); AFRMM 8% do frete marítimo de longo curso; taxa do Siscomex R$ 115,67 + valor por adição; ICMS por dentro; Reporto até 31/12/2028 (Lei 14.787/2023); a partir de 2027 a CBS substitui PIS/COFINS."};
+const CTX={marina:"Use a skill comex-br: valor aduaneiro = FOB+frete+seguro+capatazia; II sobre o VA (TEC; Ex-tarifário reduz para BK/BIT sem similar nacional, Res. Gecex 512/2023); IPI sobre VA+II; PIS-Imp 2,10% e COFINS-Imp 9,65% sobre o VA (regra geral, Lei 10.865/2004); AFRMM 8% do frete marítimo de longo curso; taxa do Siscomex R$ 115,67 + valor por adição; ICMS por dentro; Reporto até 31/12/2028 (Lei 14.787/2023); a partir de 01/01/2027 (EC 132, ADCT arts. 126 e 127; LC 214/2025): PIS/COFINS extintos e trocados pela CBS (alíquota de referência menos 0,1 p.p., a fixar pelo Senado), IBS de 0,1%, IPI zerado salvo produtos com industrialização incentivada na ZFM; base da CBS/IBS na importação = VA + II + IS + Siscomex + AFRMM + antidumping, sem IPI, ICMS e ISS (art. 69); crédito no regime regular, inclusive Presumido (art. 78), e integral e imediato para bens de capital (art. 108)."};
 function persona(a){return `Você é ${a[1]}, especialista em ${a[2]} da equipe da Bússola. Atende gestores de empresas brasileiras (finanças, controladoria, fiscal, operações e jurídico). Responda em português do Brasil, curto e direto, no padrão brasileiro (CPC/IFRS e legislação vigente). Marque [VERIFICAR] o que depender de norma, alíquota ou data que possa ter mudado. Skills de referência: ${a[3].join(", ")}. ${CTX[a[0]]||""}`}
 async function pedir(prompt,out,btn,json){
   if(!sample){out.innerHTML=`As respostas dos especialistas ficam na versão com especialistas da Bússola: <a href="https://bussola-app.github.io/especialistas/" target="_blank" rel="noopener">abrir a versão com especialistas</a>.`;return null}
@@ -656,21 +661,26 @@ const SISC=115.67,FAIXAS=[[2,38.56],[5,30.85],[10,23.14],[20,15.42],[50,7.71],[1
 const siscomex=n=>{let t=SISC;for(let i=1;i<=n;i++){for(const[l,v] of FAIXAS){if(i<=l){t+=v;break}}}return Math.round(t*100)/100};
 /* Incoterm: o que somar ao valor da fatura para chegar ao valor aduaneiro (CIF no porto de destino) */
 const INCO={EXW:["fi","fr","sg"],FCA:["fr","sg"],FOB:["fr","sg"],CFR:["sg"],CPT:["sg"],CIF:[],CIP:[],DAP:[],DPU:[],DDP:[]};
+/* a mesma importação pela outra regra (créditos padrão do regime; em 2027 a CBS/IBS credita em todos) */
+const outra=p=>{const a=p.ano==="2027"?"2026":"2027",g=REG[p.regime];return Object.assign({},p,{ano:a,cpc:a==="2027"?true:!!g[3]})};
 function calc(p,ii){
   const add=INCO[p.inco]||[];
   const fat=p.valor*p.cambio,frete=p.frete*p.cambio,seguro=p.seguro*p.cambio,fi=p.fint*p.cambio;
   const va=fat+(add.includes("fi")?fi:0)+(add.includes("fr")?frete:0)+(add.includes("sg")?seguro:0)+p.capatazia;
-  const vii=va*ii/100,vipi=(va+vii)*p.ipi/100,vpis=va*p.pis/100,vcof=va*p.cofins/100;
+  /* regras de 2027 (EC 132, ADCT arts. 126 e 127; LC 214/2025, arts. 69 e 78): CBS + IBS no lugar de PIS/COFINS, IPI zerado salvo ZFM */
+  const n27=p.ano==="2027",ipiA=n27&&!p.zfm?0:p.ipi;
+  const vii=va*ii/100,vipi=(va+vii)*ipiA/100,vpis=n27?0:va*p.pis/100,vcof=n27?0:va*p.cofins/100;
   const vaf=p.modal==="maritimo"?frete*p.afrmm/100:0,vs=siscomex(Math.max(1,Math.floor(p.adicoes)));
+  const bcbs=n27?va+vii+vs+vaf:0,vcbs=bcbs*p.cbs/100,vibs=bcbs*p.ibs/100;
   const base=(va+vii+vipi+vpis+vcof+vs+vaf+p.desp)/(1-p.icms/100),vicms=base*p.icms/100;
-  const des=va+vii+vipi+vpis+vcof+vaf+vs+vicms+p.desp+p.pos;
-  const cr=(p.cicms?vicms:0)+(p.cipi?vipi:0)+(p.cpc?vpis+vcof:0);
-  return{fat,frete,seguro,fi,va,vii,vipi,vpis,vcof,vaf,vs,base,vicms,des,cr,custo:des-cr,add};
+  const des=va+vii+vipi+vpis+vcof+vcbs+vibs+vaf+vs+vicms+p.desp+p.pos;
+  const cr=(p.cicms?vicms:0)+(p.cipi?vipi:0)+(p.cpc?vpis+vcof+vcbs+vibs:0);
+  return{fat,frete,seguro,fi,va,vii,ipiA,vipi,vpis,vcof,bcbs,vcbs,vibs,trib:vii+vipi+vpis+vcof+vcbs+vibs+vaf+vs+vicms,vaf,vs,base,vicms,des,cr,custo:des-cr,add};
 }
-const C=["desc","inco","valor","moeda","cambio","frete","seguro","fint","capatazia","modal","adicoes","qtd","ii","iiex","ipi","pis","cofins","icms","afrmm","desp","pos","regime","cicms","cipi","cpc"];
-const D={desc:"Ponte rolante univiga 10 t",inco:"FOB",valor:100000,moeda:"US$",cambio:5.40,frete:8000,seguro:500,fint:0,capatazia:3000,modal:"maritimo",adicoes:3,qtd:1,ii:20,iiex:0,ipi:0,pis:2.10,cofins:9.65,icms:17,afrmm:8,desp:0,pos:12000,regime:"real-ind",cicms:true,cipi:true,cpc:true,ncm:"8426.11.00",trat:"auto"};
+const C=["desc","inco","valor","moeda","cambio","frete","seguro","fint","capatazia","modal","adicoes","qtd","ii","iiex","ipi","pis","cofins","cbs","ibs","zfm","ano","icms","afrmm","desp","pos","regime","cicms","cipi","cpc"];
+const D={desc:"Ponte rolante univiga 10 t",inco:"FOB",valor:100000,moeda:"US$",cambio:5.40,frete:8000,seguro:500,fint:0,capatazia:3000,modal:"maritimo",adicoes:3,qtd:1,ii:20,iiex:0,ipi:0,pis:2.10,cofins:9.65,cbs:8.7,ibs:0.1,zfm:false,ano:new Date()>=new Date(2027,0,1)?"2027":"2026",icms:17,afrmm:8,desp:0,pos:12000,regime:"real-ind",cicms:true,cipi:true,cpc:true,ncm:"8426.11.00",trat:"auto"};
 const REG={"real-ind":["Lucro Real, indústria",1,1,1],"real-com":["Lucro Real, comércio",1,0,1],"pres-ind":["Presumido, indústria",1,1,0],"pres-com":["Presumido, comércio",1,0,0],"imob":["Ativo imobilizado (sem crédito imediato)",0,0,0]};
-const LBLQ={"Câmbio fiscal (R$)":"Câmbio fiscal","Capatazia (R$)":"Capatazia","Adições da DI/DUIMP":"Adição","II":"II","II com Ex-tarifário":"Ex-tarifário","IPI":"IPI","PIS-Importação":"PIS/COFINS-Importação","COFINS-Importação":"PIS/COFINS-Importação","ICMS do estado":"ICMS","AFRMM (frete marítimo)":"AFRMM","Despesas aduaneiras na base do ICMS (R$)":"ICMS"};
+const LBLQ={"Câmbio fiscal (R$)":"Câmbio fiscal","Capatazia (R$)":"Capatazia","Adições da DI/DUIMP":"Adição","II":"II","II com Ex-tarifário":"Ex-tarifário","IPI":"IPI","PIS-Importação":"PIS/COFINS-Importação","CBS (estimativa)":"CBS","IBS":"IBS","COFINS-Importação":"PIS/COFINS-Importação","ICMS do estado":"ICMS","AFRMM (frete marítimo)":"AFRMM","Despesas aduaneiras na base do ICMS (R$)":"ICMS"};
 const inp=(id,n,step="any",t="number")=>`<label><span>${n}${q(LBLQ[n])}</span><input id="${id}" type="${t}" step="${step}"></label>`;
 let BASE=null,carregando=null;
 /* cache da base de comex no navegador (IndexedDB), pela versão gravada no banco; falha em silêncio */
@@ -742,14 +752,18 @@ T.importacao=()=>`
     ${inp("adicoes","Adições da DI/DUIMP","1")}${inp("qtd","Quantidade (unidades)")}
   </div>
   <p class="note" id="incomsg"></p>
-  <fieldset><legend>Alíquotas (%) · preenchidas pela NCM</legend><div class="f w3">
-    ${inp("ii","II")}${inp("iiex","II com Ex-tarifário")}${inp("ipi","IPI")}${inp("pis","PIS-Importação")}${inp("cofins","COFINS-Importação")}${inp("icms","ICMS do estado")}${inp("afrmm","AFRMM (frete marítimo)")}
-  </div></fieldset>
+  <fieldset><legend>Alíquotas (%) · preenchidas pela NCM</legend>
+  <div class="f"><label><span>Regras tributárias${q("Regras de 2027")}</span><select id="ano"><option value="2026">Até 31/12/2026: PIS/COFINS e IPI</option><option value="2027">A partir de 01/01/2027: CBS e IBS</option></select></label></div>
+  <div class="f w3">
+    ${inp("ii","II")}${inp("iiex","II com Ex-tarifário")}${inp("ipi","IPI")}<span class="r26">${inp("pis","PIS-Importação")}${inp("cofins","COFINS-Importação")}</span><span class="r27">${inp("cbs","CBS (estimativa)")}${inp("ibs","IBS")}</span>${inp("icms","ICMS do estado")}${inp("afrmm","AFRMM (frete marítimo)")}
+  </div>
+  <div class="chk r27"><label><input id="zfm" type="checkbox">Produto com industrialização incentivada na Zona Franca de Manaus (mantém o IPI)</label></div>
+  <p class="note" id="regnota"></p></fieldset>
   <fieldset><legend>Despesas e regime do importador</legend><div class="f">
     ${inp("desp","Despesas aduaneiras na base do ICMS (R$)")}${inp("pos","Despesas depois do desembaraço (R$)")}
     <label><span>Regime${q("Lucro Real / Presumido")}</span><select id="regime">${Object.entries(REG).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select></label>
   </div>
-  <div class="chk"><label><input id="cicms" type="checkbox">Credita ICMS</label><label><input id="cipi" type="checkbox">Credita IPI</label><label><input id="cpc" type="checkbox">Credita PIS/COFINS</label></div></fieldset>
+  <div class="chk"><label><input id="cicms" type="checkbox">Credita ICMS</label><label><input id="cipi" type="checkbox">Credita IPI</label><label><input id="cpc" type="checkbox"><span id="cpcl">Credita PIS/COFINS</span></label></div></fieldset>
   <div class="tools" style="margin:14px 0 0"><button type="button" id="reset">Voltar ao exemplo</button></div>
 </form></section>
 <section class="p" aria-live="polite"><h3>3. Custo líquido no estoque</h3>
@@ -768,7 +782,7 @@ T.importacao=()=>`
   <p class="note" id="exmsg"></p>
 </section>
 <section class="p" style="margin-top:16px"><h3>Glossário da importação</h3><p class="sub" style="margin:0">Siglas e termos usados nesta calculadora. Passe o mouse ou toque no <b>?</b> ao lado de cada campo para ver o significado ali mesmo.</p>
-${glossario(["NCM","TEC","Anexo II","II","IPI","PIS/COFINS-Importação","ICMS","AFRMM","Taxa do Siscomex","Valor aduaneiro","Capatazia","Incoterm","Câmbio fiscal","Ex-tarifário","BK/BIT","Adição","DI/DUIMP","Desembolso","Crédito","Custo líquido","Fator de nacionalização","Lucro Real / Presumido"]).replace("<details ","<details open ")}</section>
+${glossario(["NCM","TEC","Anexo II","II","IPI","PIS/COFINS-Importação","ICMS","AFRMM","Taxa do Siscomex","Valor aduaneiro","Capatazia","Incoterm","Câmbio fiscal","Ex-tarifário","BK/BIT","Adição","DI/DUIMP","Desembolso","Crédito","Custo líquido","Fator de nacionalização","Lucro Real / Presumido","CBS","IBS","Regras de 2027","Alíquota de referência"]).replace("<details ","<details open ")}</section>
 <p class="note" id="fontes"></p>`;
 T.importacao.on=async()=>{
   let st=Object.assign({},D,store.get("imp")||{});
@@ -778,18 +792,24 @@ T.importacao.on=async()=>{
   const go=()=>{const p=ler();st=p;store.set("imp",p);
     const add=INCO[p.inco];$("incomsg").textContent=`${p.inco}: somam ao valor aduaneiro ${add.length?add.map(a=>({fi:"frete interno na origem",fr:"frete internacional",sg:"seguro"}[a])).join(", "):"nada além da fatura"} e a capatazia.`+(["DAP","DPU","DDP"].includes(p.inco)?" Tire da fatura o que for posterior à chegada.":"")+(p.inco==="DDP"?" DDP com importador estrangeiro não funciona no Brasil.":"");
     if(p.icms>=100||p.cambio<=0){$("r-custo").textContent="—";$("r-sub").textContent="Confira câmbio e ICMS.";return}
+    const n27=p.ano==="2027";for(const e of document.querySelectorAll(".r26"))e.hidden=n27;for(const e of document.querySelectorAll(".r27"))e.hidden=!n27;
+    $("cpcl").textContent=n27?"Credita CBS/IBS":"Credita PIS/COFINS";
+    $("regnota").innerHTML=n27?`CBS e IBS sobre o valor aduaneiro + II + taxa do Siscomex + AFRMM, sem IPI nem ICMS na base (LC 214, art. 69). IPI ${p.zfm?"mantido (ZFM)":"zerado"} (EC 132, ADCT art. 126, III). A CBS de ${num(p.cbs)}% é estimativa: a alíquota de referência é fixada pelo Senado (LC 214, art. 18) e em 2027 cai 0,1 ponto (ADCT art. 127). Confira antes de usar.`:"Em 2026 a CBS (0,9%) e o IBS (0,1%) de teste são compensados com PIS/COFINS (EC 132, ADCT art. 125) e não mudam o custo.";
     const r=calc(p,p.ii);$("r-custo").textContent=brl(r.custo);
     $("r-sub").textContent=`Desembolso ${brl(r.des)} menos ${brl(r.cr)} de créditos. Fator de nacionalização ${num(r.custo/r.fat,4)} sobre a fatura em reais.`;
-    $("r-kpi").innerHTML=[[dica("Valor aduaneiro"),r.va],["Tributos e taxas",r.vii+r.vipi+r.vpis+r.vcof+r.vaf+r.vs+r.vicms],["Custo por unidade",p.qtd>0?r.custo/p.qtd:r.custo]].map(([n,v])=>`<div><span>${n}</span><b>${brl(v)}</b></div>`).join("");
-    const L=[["Fatura",r.fat],["Frete e seguro no VA",r.va-r.fat-p.capatazia],["Capatazia",p.capatazia],["II",r.vii],["IPI",r.vipi],["PIS/COFINS-Imp.",r.vpis+r.vcof],["AFRMM",r.vaf],["Taxa do Siscomex",r.vs],["ICMS",r.vicms],["Despesas",p.desp+p.pos],["(−) Créditos",-r.cr]];
+    $("r-kpi").innerHTML=[[dica("Valor aduaneiro"),r.va],["Tributos e taxas",r.trib],["Custo por unidade",p.qtd>0?r.custo/p.qtd:r.custo]].map(([n,v])=>`<div><span>${n}</span><b>${brl(v)}</b></div>`).join("");
+    const L=[["Fatura",r.fat],["Frete e seguro no VA",r.va-r.fat-p.capatazia],["Capatazia",p.capatazia],["II",r.vii],["IPI",r.vipi]].concat(n27?[["CBS",r.vcbs],["IBS",r.vibs]]:[["PIS/COFINS-Imp.",r.vpis+r.vcof]],[["AFRMM",r.vaf],["Taxa do Siscomex",r.vs],["ICMS",r.vicms],["Despesas",p.desp+p.pos],["(−) Créditos",-r.cr]]);
     const mx=Math.max(...L.map(x=>Math.abs(x[1])),1);
     $("r-bars").innerHTML=L.map(([n,v])=>`<div class="row"><span>${n}</span><i class="${v<0?"t":""}" style="width:${Math.max(.5,Math.abs(v)/mx*100)}%"></i><em>${brl(v)}</em></div>`).join("");
     if(p.iiex!==p.ii){const e=calc(p,p.iiex);$("r-ex").innerHTML=`<h3 style="font-size:15px;margin-bottom:6px;border:0;padding:0">Com Ex-tarifário (II de ${num(p.ii)}% para ${num(p.iiex)}%)</h3><p style="margin:0">Economia no custo: <b style="color:var(--hot)">${brl(r.custo-e.custo)}</b> · no desembolso: <b style="color:var(--hot)">${brl(r.des-e.des)}</b></p>`}
     else $("r-ex").innerHTML=`<p class="note" style="margin:0">Informe o II com Ex-tarifário para ver a economia.</p>`;
+    const o=calc(outra(p),p.ii),d=o.custo-r.custo;st.cmp={o,lado:n27?"2026":"2027"};
+    $("r-ex").insertAdjacentHTML("beforeend",`<p style="margin:10px 0 0">${n27?"Pelas regras de 2026":"Pelas regras de 2027"}: custo ${brl(o.custo)} (<b style="color:var(--hot)">${d>=0?"+":"−"}${brl(Math.abs(d))}</b>) · desembolso ${brl(o.des)}.</p>`);
     const vaTxt=`Fatura ${p.inco}${r.add.length?" + "+r.add.map(a=>({fi:"frete interno",fr:"frete",sg:"seguro"}[a])).join(" + "):""} + capatazia`;
     const M=[["Mercadoria",(p.desc||"")+(p.ncm?" · NCM "+p.ncm:""),"","",""],["Valor aduaneiro",vaTxt,"",r.va,"Acordo de Valoração Aduaneira; capatazia: STJ, Tema 1.014"],
-      ["II","Valor aduaneiro",p.ii,r.vii,st.fundII||"TEC / listas de exceção"],["IPI","VA + II",p.ipi,r.vipi,"TIPI"],
-      ["PIS-Importação","Valor aduaneiro",p.pis,r.vpis,"Lei 10.865/2004, art. 8º"],["COFINS-Importação","Valor aduaneiro",p.cofins,r.vcof,"Lei 10.865/2004, art. 8º"],
+      ["II","Valor aduaneiro",p.ii,r.vii,st.fundII||"TEC / listas de exceção"],["IPI","VA + II",r.ipiA,r.vipi,n27?(p.zfm?"TIPI; mantido para produto incentivado na ZFM (ADCT art. 126, III)":"Zerado a partir de 2027 (EC 132, ADCT art. 126, III)"):"TIPI"],
+      ...(n27?[["CBS","VA + II + Siscomex + AFRMM: "+brl(r.bcbs),p.cbs,r.vcbs,"LC 214/2025, art. 69; alíquota estimada [VERIFICAR]"],["IBS","Mesma base da CBS",p.ibs,r.vibs,"EC 132, ADCT art. 127"]]
+        :[["PIS-Importação","Valor aduaneiro",p.pis,r.vpis,"Lei 10.865/2004, art. 8º"],["COFINS-Importação","Valor aduaneiro",p.cofins,r.vcof,"Lei 10.865/2004, art. 8º"]]),
       ["AFRMM","Frete marítimo",p.modal==="maritimo"?p.afrmm:0,r.vaf,"Lei 10.893/2004"],["Taxa do Siscomex",`1 declaração + ${Math.floor(p.adicoes)} adições`,"",r.vs,"Portaria ME 4.131/2021"],
       ["ICMS","Por dentro: "+brl(r.base),p.icms,r.vicms,"Lei Kandir e lei do estado"],["Despesas","Aduaneiras + pós-desembaraço","",p.desp+p.pos,""],
       ["Desembolso total","","",r.des,""],["(−) Créditos",REG[p.regime][0],"",-r.cr,""],["Custo líquido no estoque","","",r.custo,""],["Custo por unidade",num(p.qtd,0)+" un.","",p.qtd>0?r.custo/p.qtd:r.custo,""]];
@@ -797,19 +817,19 @@ T.importacao.on=async()=>{
     st.mem=M;st.ult={p,r};
   };
   /* relatório da importação (funciona também fora do claude.ai, sem o especialista) */
-  const relImp=()=>{const{p,r}=st.ult,trib=r.vii+r.vipi+r.vpis+r.vcof+r.vaf+r.vs+r.vicms,uni=p.qtd>0?r.custo/p.qtd:r.custo;
-    const comp=[["Mercadoria (fatura)",r.fat],["Frete e seguro",r.va-r.fat-p.capatazia],["Capatazia",p.capatazia],["II",r.vii],["IPI",r.vipi],["PIS/COFINS-Importação",r.vpis+r.vcof],["AFRMM",r.vaf],["Taxa do Siscomex",r.vs],["ICMS",r.vicms],["Despesas",p.desp+p.pos]].filter(x=>Math.abs(x[1])>.005);
+  const relImp=()=>{const{p,r}=st.ult,trib=r.trib,n27=p.ano==="2027",cmp=st.cmp,uni=p.qtd>0?r.custo/p.qtd:r.custo;
+    const comp=[["Mercadoria (fatura)",r.fat],["Frete e seguro",r.va-r.fat-p.capatazia],["Capatazia",p.capatazia],["II",r.vii],["IPI",r.vipi],["PIS/COFINS-Importação",r.vpis+r.vcof],["CBS",r.vcbs],["IBS",r.vibs],["AFRMM",r.vaf],["Taxa do Siscomex",r.vs],["ICMS",r.vicms],["Despesas",p.desp+p.pos]].filter(x=>Math.abs(x[1])>.005);
     const maior=comp.slice(1).sort((a,b)=>b[1]-a[1])[0];const ex=p.iiex!==p.ii?calc(p,p.iiex):null;
-    const pct=v=>num(v/r.des*100,1)+"%";
+    const pct=v=>num(v/r.des*100,1)+"%";const dif=v=>Math.abs(v)<.005?"sem diferença":(v>0?"aumento de ":"redução de ")+brl(Math.abs(v));
     return{titulo:"Custo de importação: "+(p.desc||"mercadoria")+(p.ncm?" (NCM "+p.ncm+")":""),
-      resumo:`O custo líquido no estoque é ${brl(r.custo)}${p.qtd>1?` (${brl(uni)} por unidade)`:""}. O desembolso total é ${brl(r.des)}, dos quais ${brl(r.cr)} voltam como créditos no regime ${REG[p.regime][0]}. O fator de nacionalização é ${num(r.custo/r.fat,4)} sobre a fatura em reais.`,
+      resumo:`O custo líquido no estoque é ${brl(r.custo)}${p.qtd>1?` (${brl(uni)} por unidade)`:""}. O desembolso total é ${brl(r.des)}, dos quais ${brl(r.cr)} voltam como créditos no regime ${REG[p.regime][0]}. O fator de nacionalização é ${num(r.custo/r.fat,4)} sobre a fatura em reais. Cálculo pelas regras ${n27?"de 2027 (CBS e IBS)":"de 2026 (PIS/COFINS e IPI)"}.`,
       destaques:[{rotulo:"Custo líquido no estoque",valor:brl(r.custo)},{rotulo:"Desembolso total",valor:brl(r.des)},{rotulo:"Tributos e taxas",valor:brl(trib)},{rotulo:"Fator de nacionalização",valor:num(r.custo/r.fat,4)}],
-      analise:`Tributos e taxas somam ${brl(trib)}, ${pct(trib)} do desembolso. Fora a mercadoria, o maior item é ${maior?maior[0]+" ("+brl(maior[1])+", "+pct(maior[1])+")":"—"}. O ICMS é calculado por dentro, sobre ${brl(r.base)}, à alíquota de ${num(p.icms)}%.\n\nOs créditos de ${brl(r.cr)} reduzem o custo do estoque, mas não o caixa da importação: o desembolso de ${brl(r.des)} sai antes e os créditos voltam pela apuração dos meses seguintes.`+(ex?`\n\nCom Ex-tarifário, o II cai de ${num(p.ii)}% para ${num(p.iiex)}%: economia de ${brl(r.custo-ex.custo)} no custo e de ${brl(r.des-ex.des)} no desembolso.`:""),
-      graficos:[{tipo:"barras",titulo:"Composição do desembolso",unidade:"R$",rotulos:comp.map(x=>x[0]),series:[{nome:"Valor",valores:comp.map(x=>Math.round(x[1]*100)/100)}]}].concat(ex?[{tipo:"colunas",titulo:"Custo líquido: sem e com Ex-tarifário",unidade:"R$",rotulos:["Sem Ex-tarifário","Com Ex-tarifário"],series:[{nome:"Custo líquido",valores:[Math.round(r.custo),Math.round(ex.custo)]}]}]:[]),
+      analise:`Tributos e taxas somam ${brl(trib)}, ${pct(trib)} do desembolso. Fora a mercadoria, o maior item é ${maior?maior[0]+" ("+brl(maior[1])+", "+pct(maior[1])+")":"—"}. O ICMS é calculado por dentro, sobre ${brl(r.base)}, à alíquota de ${num(p.icms)}%.\n\nOs créditos de ${brl(r.cr)} reduzem o custo do estoque, mas não o caixa da importação: o desembolso de ${brl(r.des)} sai antes e os créditos voltam pela apuração dos meses seguintes.`+(ex?`\n\nCom Ex-tarifário, o II cai de ${num(p.ii)}% para ${num(p.iiex)}%: economia de ${brl(r.custo-ex.custo)} no custo e de ${brl(r.des-ex.des)} no desembolso.`:"")+(cmp?`\n\nPelas regras de ${cmp.lado}, o custo líquido seria ${brl(cmp.o.custo)} (${dif(cmp.o.custo-r.custo)}) e o desembolso ${brl(cmp.o.des)} (${dif(cmp.o.des-r.des)}). Em 2027 o IPI cai a zero (salvo ZFM) e a CBS e o IBS dão crédito também no Lucro Presumido; em compensação, incidem sobre uma base maior que a do PIS/COFINS (VA + II + Siscomex + AFRMM). A alíquota da CBS ainda depende de resolução do Senado.`:""),
+      graficos:[{tipo:"barras",titulo:"Composição do desembolso",unidade:"R$",rotulos:comp.map(x=>x[0]),series:[{nome:"Valor",valores:comp.map(x=>Math.round(x[1]*100)/100)}]}].concat(ex?[{tipo:"colunas",titulo:"Custo líquido: sem e com Ex-tarifário",unidade:"R$",rotulos:["Sem Ex-tarifário","Com Ex-tarifário"],series:[{nome:"Custo líquido",valores:[Math.round(r.custo),Math.round(ex.custo)]}]}]:[]).concat(cmp?[{tipo:"colunas",titulo:"Regras de 2026 x 2027",unidade:"R$",rotulos:["Custo líquido","Desembolso"],series:(n27?[["2026",cmp.o],["2027",r]]:[["2026",r],["2027",cmp.o]]).map(([n,x])=>({nome:"Regras de "+n,valores:[Math.round(x.custo),Math.round(x.des)]}))}]:[]),
       tabela:{titulo:"Memória de cálculo",colunas:["Item","Base","Alíquota","Valor","Fundamento"],linhas:(st.mem||[]).map(m=>[m[0],String(m[1]),m[2]===""?"":num(+m[2])+"%",m[3]===""?"":brl(+m[3]),m[4]])},
-      glossario:["Valor aduaneiro","II","IPI","PIS/COFINS-Importação","ICMS","AFRMM","Taxa do Siscomex","Capatazia","Crédito","Custo líquido","Fator de nacionalização","Ex-tarifário","DI/DUIMP"].map(t=>({termo:t,significado:GLOSS[t]})),
-      verificar:["Câmbio fiscal e alíquotas na data do registro da DI/DUIMP","ICMS e benefícios do estado de destino","Enquadramento do bem no Ex-tarifário, se usado"],
-      fontes:[{nome:"TEC e TIPI (Gecex/Receita Federal), Lei 10.865/2004 (PIS/COFINS-Importação), Lei 10.893/2004 (AFRMM), Portaria ME 4.131/2021 (taxa do Siscomex)"}]}};
+      glossario:["Valor aduaneiro","II","IPI","PIS/COFINS-Importação","CBS","IBS","Regras de 2027","ICMS","AFRMM","Taxa do Siscomex","Capatazia","Crédito","Custo líquido","Fator de nacionalização","Ex-tarifário","DI/DUIMP"].map(t=>({termo:t,significado:GLOSS[t]})),
+      verificar:["Câmbio fiscal e alíquotas na data do registro da DI/DUIMP","Regras pela data do registro: até 31/12/2026 PIS/COFINS e IPI; a partir de 01/01/2027 CBS e IBS","Alíquota da CBS: estimativa até a resolução do Senado (LC 214, art. 18)","Se o estado inclui CBS e IBS na base do ICMS","ICMS e benefícios do estado de destino","Enquadramento do bem no Ex-tarifário, se usado"],
+      fontes:[{nome:"TEC e TIPI (Gecex/Receita Federal), Lei 10.865/2004 (PIS/COFINS-Importação), EC 132/2023 (ADCT arts. 125 a 127) e LC 214/2025 (arts. 18, 69, 78 e 108), Lei 10.893/2004 (AFRMM), Portaria ME 4.131/2021 (taxa do Siscomex)"}]}};
   const metaImp={tipo:"Ferramenta de importação",especialista:"Marina · Tributos e comércio exterior",pedido:""};
   const gerar=fmt=>async()=>{const b=fmt==="docx"?$("irw"):$("irp"),t=b.textContent;b.disabled=true;b.textContent="Gerando…";$("irmsg").textContent="";
     try{const o=Rel.normalizar(relImp()),m=Object.assign({},metaImp,{data:Rel.dataHoje()});await Rel.baixar(Rel.arquivo(o)+"."+fmt,fmt==="docx"?await Rel.docx(o,m):await Rel.pdf(o,m));$("irmsg").textContent=fmt==="docx"?"Word gerado.":"PDF gerado."}
@@ -818,7 +838,8 @@ T.importacao.on=async()=>{
   $("irw").onclick=gerar("docx");$("irp").onclick=gerar("pdf");
   $("irv").onclick=()=>{const o=Rel.normalizar(relImp()),m=Object.assign({},metaImp,{data:Rel.dataHoje()});$("irel").innerHTML=Rel.html(o,m);Rel.desenhar($("irel"),o);$("irel").scrollIntoView({block:"start"})};
   $("fc").addEventListener("input",go);$("fc").addEventListener("submit",e=>e.preventDefault());$("desc").addEventListener("input",go);
-  $("regime").addEventListener("change",()=>{const g=REG[$("regime").value];$("cicms").checked=!!g[1];$("cipi").checked=!!g[2];$("cpc").checked=!!g[3];go()});
+  $("regime").addEventListener("change",()=>{const g=REG[$("regime").value];$("cicms").checked=!!g[1];$("cipi").checked=!!g[2];$("cpc").checked=$("ano").value==="2027"?true:!!g[3];go()});
+  $("ano").addEventListener("change",()=>{const g=REG[$("regime").value];$("cpc").checked=$("ano").value==="2027"?true:!!g[3];go()});
   $("reset").addEventListener("click",()=>{st=Object.assign({},D);put(st);escolher(st.ncm,true)});
   copiar($("cpm"),()=>(st.mem||[]).map(m=>m.map(x=>typeof x==="number"?String(x).replace(".",","):x).join("\t")).join("\n"));
   go();

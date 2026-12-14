@@ -5,7 +5,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 /* paleta categórica validada (ordem fixa) e tintas de texto sobre o papel branco */
 const COR = ["#257de0", "#f47230", "#00b894", "#f2a600"], INK = "#191919", MUT = "#666666", GRID = "#e6e6e6", NAVY = "#143d59";
 const nf = (v, d) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: d ?? (Math.abs(v) >= 1000 ? 0 : 2) });
-const curto = v => { const a = Math.abs(v); return a >= 1e9 ? nf(v / 1e9, 1) + " bi" : a >= 1e6 ? nf(v / 1e6, 1) + " mi" : a >= 1e4 ? nf(v / 1e3, 0) + " mil" : nf(v) };
+const curto = v => { const a = Math.abs(v); return a >= 1e9 ? nf(v / 1e9, a < 1e10 ? 2 : 1) + " bi" : a >= 1e6 ? nf(v / 1e6, a < 1e7 ? 2 : 1) + " mi" : a >= 1e4 ? nf(v / 1e3, 0) + " mil" : nf(v) };
 const comU = (v, u) => u === "R$" || u === "US$" ? u + " " + nf(v, 2) : u === "%" ? nf(v, 2) + "%" : nf(v) + (u ? " " + u : "");
 const dataHoje = () => new Date().toLocaleDateString("pt-BR") + " " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const limpaMd = s => String(s ?? "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#{1,6}\s*/gm, "").replace(/\r/g, "").trim();
