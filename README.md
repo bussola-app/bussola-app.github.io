@@ -9,6 +9,7 @@ App da equipe de especialistas (finanças, controladoria, fiscal, comex, custos,
 | O quê | Onde |
 |---|---|
 | Código do app | `index.html` (este repositório, publicado pelo GitHub Pages) |
+| Projeto Supabase | `empresa-especialistas` (ref `dixxgbxftmqfvuhilciy`, São Paulo), só deste app |
 | Base de comex | Supabase: `ncm_arvore`, `ncm_itens`, `comex_fontes` (lida por `rpc/comex_base`) |
 | Painel de cotações e notícias | Supabase: `app_painel` |
 | Estrutura do banco | `supabase/migrations/` |

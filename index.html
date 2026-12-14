@@ -399,7 +399,7 @@ function pintarPainel(p){
   lista();
 }
 /* fora do claude.ai (GitHub Pages): lê o painel da tabela public.app_painel no Supabase (só leitura, chave pública) */
-const SB_URL="https://eoqeqmpqskimugzutrsv.supabase.co",SB_KEY="sb_publishable_1USKJ7Bjk-4Yn3R7a1QGsQ_kKyCLlwT";
+const SB_URL="https://dixxgbxftmqfvuhilciy.supabase.co",SB_KEY="sb_publishable_j0mKJYI1dMaAy_GGUXFbbw_8dU4FNj9";
 async function painelSupabase(msg){
   const ler=async()=>{try{const r=await fetch(SB_URL+"/rest/v1/app_painel?id=eq.atual&select=dados",{headers:{apikey:SB_KEY}});
       if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();
