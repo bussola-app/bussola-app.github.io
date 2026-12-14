@@ -319,6 +319,7 @@ details.gls dt{font-weight:600}details.gls dd{margin:0;color:var(--mut)}
   <small>Informação de apoio. Confira normas, alíquotas e prazos na fonte oficial antes de decidir.</small></div></footer>
 <script src="relatorio.js?v=8"></script>
 <script src="balancete.js?v=2"></script>
+<script src="calculadoras.js?v=2"></script>
 
 <script>
 {
@@ -422,10 +423,10 @@ const GLOSS={
  "W/M":"Weight or measure: no marítimo fracionado, cobra-se por tonelada ou por metro cúbico, o que for maior."
 };
 const dica=(t,rot)=>GLOSS[t]?`<span class="dica" tabindex="0" data-d="${esc(GLOSS[t])}">${esc(rot??t)}</span>`:esc(rot??t);
-if(window.BAL)Object.assign(GLOSS,BAL.GLOSS);
+if(window.BAL)Object.assign(GLOSS,BAL.GLOSS);if(window.CALC)Object.assign(GLOSS,CALC.GLOSS);
 const q=t=>GLOSS[t]?`<span class="dica q" tabindex="0" role="note" aria-label="${esc(t+": "+GLOSS[t])}" data-d="${esc(GLOSS[t])}">?</span>`:"";
 const glossario=L=>`<details class="gls"><summary>O que significa cada termo</summary><dl>${L.filter(t=>GLOSS[t]).map(t=>`<dt>${esc(t)}</dt><dd>${esc(GLOSS[t])}</dd>`).join("")}</dl></details>`;
-if(window.BAL)BAL.usar({$,esc,brl,num,dica,glossario});
+if(window.BAL)BAL.usar({$,esc,brl,num,dica,glossario});if(window.CALC)CALC.usar({esc,brl,num,dica,glossario,lerPainelDados});
 document.addEventListener("click",e=>{const d=e.target.closest(".dica");if(d){e.preventDefault();d.focus()}});
 const ladoDica=e=>{const d=e.target.closest&&e.target.closest(".dica");if(d)d.classList.toggle("dir",d.getBoundingClientRect().left>innerWidth/2)};document.addEventListener("mouseover",ladoDica);document.addEventListener("focusin",ladoDica);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -760,12 +761,13 @@ ${rotaMsg()}
   <button type="button" data-t="importacao">Importação: NCM, tributos e custo · Marina</button>
   <button type="button" data-t="cubagem">Peso taxável do frete · Marina</button>
   <button type="button" data-t="balancete">Análise do balancete: DRE, balanço e indicadores · Rafael</button>
+  ${window.CALC?CALC.ferramentas.map(f=>`<button type="button" data-t="${f.id}">${esc(f.rotulo)}</button>`).join(""):""}
 </div>
 <div id="tw"></div>
 <p class="note">Próximas: caixa de 13 semanas e covenants (Helena), markup e custo-padrão (Otávio), folha e rescisão (Fernanda), frete rodoviário e piso ANTT (Diego).</p>
 </main>`;
 const T={};
-T.balancete=()=>window.BAL?BAL.html():`<p class="sub">Não deu para carregar a análise do balancete. Recarregue a página.</p>`;T.balancete.on=()=>{if(window.BAL)BAL.on()};
+T.balancete=()=>window.BAL?BAL.html():`<p class="sub">Não deu para carregar a análise do balancete. Recarregue a página.</p>`;T.balancete.on=()=>{if(window.BAL)BAL.on()};if(window.CALC)for(const f of CALC.ferramentas){T[f.id]=f.html;T[f.id].on=f.on}
 T.importacao=()=>`
 <p class="note" id="prog" style="margin:0 0 10px"></p>
 <section class="p" style="margin-bottom:16px"><h3>1. Mercadoria e classificação fiscal</h3>

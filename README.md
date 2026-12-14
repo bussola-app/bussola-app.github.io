@@ -53,3 +53,11 @@ O painel traz Selic, CDI, TJLP, IPCA, IGP-M e INCC (12 meses), PTAX de dólar, e
 
 ## Análise do balancete
 Em Ferramentas, "Análise do balancete" lê o balancete exportado do ERP (CSV ou Excel, com código, descrição e saldo; saldos com D/C, com sinal ou sem sinal) e monta DRE, balanço patrimonial e indicadores (margens, liquidez, endividamento, prazos médios, ciclo financeiro, dívida líquida/EBITDA, ROE e ROA), com relatório em Word e PDF. A classificação das contas é automática e pode ser ajustada na tela. O arquivo é processado só no navegador (`balancete.js`): nada é enviado nem guardado.
+
+## Calculadoras financeiras
+Em Ferramentas (`calculadoras.js`), com as mesmas contas dos scripts das skills e relatório em Word e PDF:
+- **Empréstimo pelo CET** (cfo-br): até 3 propostas, Price ou SAC, prefixada ou CDI + spread (CDI do painel), IOF diário e adicional, tarifas.
+- **Investimento** (cfo-br): VPL, TIR, payback simples e descontado, índice de lucratividade.
+- **Preço pelo markup divisor** (custos-br): tributos por dentro (Tema 69), Simples, despesas, margem e tributos por fora (IPI, CBS, IBS).
+- **Salário líquido e custo do empregado** (folha-br, tabelas de 2026): INSS, IRRF com a redução da Lei 15.270/2025, encargos, provisões e custo por hora.
+- **Rescisão** (custo-demissao-calculator): sem justa causa, pedido, acordo e justa causa; aviso proporcional com projeção, 13º e férias por avos, multa e saque do FGTS, custo para a empresa.
