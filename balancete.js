@@ -258,7 +258,7 @@
   function pintar() {
     if (!st) return;
     st.meses = Math.min(12, Math.max(1, parseInt($("bmes").value) || 12));
-    const m = st.m = montar(st.base, st.ajustes, st.meses), { R, I } = m, tb = tabelas(m);
+    const m = st.m = montar(st.base, st.ajustes, st.meses), { R, I } = m, tb = tabelas(m); st.ultimaEmpresa = ($("bemp").value || "").trim();
     const aviso = Math.abs(R.dif) > 1 ? `<p class="note" style="color:var(--hot)">Ativo e passivo + PL + resultado diferem em ${brl(Math.abs(R.dif))}. Confira a classificação abaixo, se o resultado já foi levado ao PL (aí as contas de resultado devem estar zeradas) e se o saldo é o final.</p>` : `<p class="note">Balancete fechado: ativo = passivo + PL + resultado do período.</p>`;
     $("bres").innerHTML = `<div class="kpi"><div><span>${dica("Receita líquida")}</span><b>${brl(R.RL)}</b></div><div><span>${dica("EBITDA")}</span><b>${brl(R.EBITDA)}</b></div><div><span>Lucro líquido</span><b>${brl(R.LL)}</b></div><div><span>${dica("Liquidez corrente")}</span><b>${vx(I.lc)}</b></div></div>
       ${aviso}<p class="sub" style="margin:6px 0 0">${m.linhas.length} contas analíticas · saldos ${m.modo} · ${m.meses} ${m.meses > 1 ? "meses" : "mês"}${m.meses < 12 ? " (ROE, ROA e dívida/EBITDA anualizados)" : ""}.</p>
@@ -350,5 +350,6 @@
     $("bmes").addEventListener("input", () => pintar());
   }
   const usar = u => ({ $, esc, brl, num, dica, glossario } = u);
-  window.BAL = { html, on, usar, GLOSS, _interpretar: interpretar, _montar: montar, _exemplo: EXEMPLO };
+  window.BAL = { html, on, usar, GLOSS, _interpretar: interpretar, _montar: montar, _exemplo: EXEMPLO,
+    ultimo: () => st && st.m ? { m: st.m, empresa: ($("bemp") && $("bemp").value) || st.ultimaEmpresa || "" } : null };
 })();

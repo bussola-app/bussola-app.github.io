@@ -73,6 +73,15 @@
     "Multa do FGTS": "40% do saldo do FGTS na dispensa sem justa causa (20% no acordo do art. 484-A). Paga pela empresa por guia, direto na conta do FGTS.",
     "Saldo de salário": "Dias trabalhados no mês da saída, pelo salário dividido por 30.",
     "Avos": "Fração de 1/12 por mês trabalhado; conta o mês com 15 dias ou mais.",
+    "5 Cs do crédito": "Critérios clássicos de análise: caráter (pontualidade e restrições), capacidade (gerar caixa para pagar), capital (patrimônio), condições (setor e economia) e colateral (garantias).",
+    "Rating de crédito": "Nota de A (risco baixo) a E (risco muito alto) que resume os 5 Cs e define limite, prazo e garantias.",
+    "Limite de crédito": "Valor máximo que o cliente pode dever à empresa ao mesmo tempo (pedidos faturados e não pagos).",
+    "Exposição": "Quanto o cliente fica devendo no pico: compras do mês vezes o prazo de pagamento.",
+    "Perda esperada": "PD × LGD × exposição: quanto se espera perder com o cliente. Base da provisão para perdas pelo CPC 48.",
+    "PD": "Probabilidade de inadimplência (probability of default) no ano, pelo rating. Os valores do app são indicativos.",
+    "LGD": "Perda dado o calote (loss given default): parte da dívida que não se recupera. Cai com boas garantias.",
+    "Score de bureau": "Pontuação de 0 a 1000 dos birôs de crédito (Serasa, Boa Vista, Quod e outros), com base no Cadastro Positivo e em restrições.",
+    "Concentração": "Quanto um cliente pesa no faturamento. Acima de 10% a 15%, a perda dele afeta o caixa da empresa.",
   };
 
   /* ================= 1. empréstimo: CET com IOF ================= */
@@ -341,7 +350,112 @@
     on() { const go = () => this.pintar(); for (const e of document.querySelectorAll("#tw input, #tw select")) e.addEventListener("input", go); ligar("r", () => this.rel(), { tipo: "Rescisão", especialista: "Fernanda · RH" }, () => this.tabela(this.calc())); go(); },
   };
 
-  const lista = [emp, inv, pre, fol, res];
+
+  /* ================= 6. análise de crédito de cliente (Tiago · Tesouraria e Recebíveis) =================
+     Política sugerida e ajustável: 5 Cs do crédito com pesos, rating A a E, limite pelo menor entre a
+     necessidade (compras no prazo) e a capacidade (PL e faturamento do cliente), mais as garantias líquidas.
+     Perda esperada = PD x LGD x exposição (CPC 48, modelo de perda esperada). Parâmetros indicativos [VERIFICAR]. */
+  const RAT = [ // nota mínima, rating, leitura, PD indicativa ao ano, % do PL, meses de faturamento
+    [80, "A", "Risco baixo", 0.01, 0.20, 1.00], [65, "B", "Risco moderado", 0.025, 0.15, 0.75], [50, "C", "Risco médio", 0.06, 0.10, 0.50],
+    [35, "D", "Risco alto", 0.15, 0.05, 0.25], [0, "E", "Risco muito alto", 0.35, 0, 0]];
+  const GAR = { nenhuma: ["Sem garantia", 0, 0], aval: ["Aval ou fiança dos sócios", 0, 0.15], duplicatas: ["Cessão de duplicatas ou recebíveis", 0.70, 0.30],
+    seguro: ["Seguro de crédito", 0.90, 0.45], fianca: ["Fiança bancária ou carta de crédito", 1.00, 0.60] }; // [rótulo, aproveitamento do valor, redução da LGD]
+  const SEL = (id, rot, ops, v) => `<label><span>${rot}</span><select id="${id}">${ops.map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  const cre = {
+    id: "credito", rotulo: "Análise de crédito de cliente: rating e limite · Tiago",
+    html: () => `<section class="p"><h3>Análise de crédito de cliente</h3>
+      <div class="f"><label><span>Cliente</span><input id="cn" type="text" value="Cliente Exemplo S.A."></label>${inp("cs", "Limite solicitado (R$)", 600000)}${inp("cp", "Prazo de pagamento (dias)", 60)}${inp("cv", "Compras previstas por mês (R$)", 250000)}</div>
+      <fieldset><legend>Demonstrações do cliente (último ano) <button type="button" class="g" id="cbal" style="padding:2px 10px;min-height:0">Usar a Análise do balancete</button></legend><div class="f w3">
+        ${inp("cr", "Receita líquida anual (R$)", 24000000)}${inp("ce", "EBITDA anual (R$)", 3200000)}${inp("cl", "Lucro líquido anual (R$)", 1300000)}
+        ${inp("cpl", "Patrimônio líquido (R$)", 7000000)}${inp("cac", "Ativo circulante (R$)", 9000000)}${inp("cpc", "Passivo circulante (R$)", 5500000)}
+        ${inp("cd", "Dívida bancária total (R$)", 4500000)}${inp("cx", "Caixa e aplicações (R$)", 900000)}${inp("cat", "Ativo total (R$)", 16000000)}</div><p class="note" id="cbalm"></p></fieldset>
+      <fieldset><legend>Cadastro e comportamento</legend><div class="f w3">
+        ${inp("ca", "Anos de atividade", 12)}${inp("cb", "Score de bureau (0 a 1000; vazio se não tiver)", 720)}${inp("cat2", "Atraso médio conosco (dias; vazio se cliente novo)", 3)}
+        ${SEL("cre", "Restrições (protestos, negativação, ações)", [["nao", "Nenhuma"], ["poucas", "Poucas e pequenas"], ["relevantes", "Relevantes"]], "nao")}
+        ${SEL("cse", "Risco do setor do cliente", [["baixo", "Baixo"], ["medio", "Médio"], ["alto", "Alto"]], "medio")}
+        ${inp("cco", "Peso do cliente no nosso faturamento (%)", 8)}</div></fieldset>
+      <fieldset><legend>Garantias</legend><div class="f">${SEL("cg", "Tipo", Object.entries(GAR).map(([k, v]) => [k, v[0]]), "nenhuma")}${inp("cgv", "Valor coberto (R$)", 0)}</div></fieldset></section>
+      <section class="p" style="margin-top:16px" aria-live="polite"><h3>Parecer</h3><div id="co"></div>${barra("c")}${glossario(["5 Cs do crédito", "Rating de crédito", "Limite de crédito", "Exposição", "Perda esperada", "PD", "LGD", "Dívida líquida / EBITDA", "Score de bureau", "Concentração"])}</section>${caixa("c")}`,
+    calc() {
+      const V = id => P(id, 0), vazio = id => String($(id).value).trim() === "";
+      const r = { nome: ($("cn").value || "").trim() || "Cliente", sol: V("cs"), prazo: Math.max(0, V("cp")), compras: V("cv"), rec: V("cr"), ebitda: V("ce"), ll: V("cl"), pl: V("cpl"),
+        ac: V("cac"), pcir: V("cpc"), div: V("cd"), cx: V("cx"), at: V("cat"), anos: V("ca"), score: vazio("cb") ? null : V("cb"), atraso: vazio("cat2") ? null : V("cat2"),
+        restr: $("cre").value, setor: $("cse").value, conc: V("cco") / 100, gar: $("cg").value, garv: V("cgv") };
+      const lim = (v, a, b) => Math.max(a, Math.min(b, v)), esc01 = (v, ruim, bom) => v == null || !isFinite(v) ? null : lim((v - ruim) / (bom - ruim), 0, 1);
+      r.lc = r.pcir > 0 ? r.ac / r.pcir : null; r.dl = r.div - r.cx; r.dle = r.ebitda > 0 ? r.dl / r.ebitda : null; r.mg = r.rec > 0 ? r.ebitda / r.rec : null;
+      r.ml = r.rec > 0 ? r.ll / r.rec : null; r.pla = r.at > 0 ? r.pl / r.at : null;
+      const media = L => { const v = L.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0.5; };
+      // Caráter: histórico de pagamento, restrições e bureau
+      const car = media([r.atraso == null ? null : esc01(r.atraso, 30, 0), { nao: 1, poucas: 0.45, relevantes: 0 }[r.restr], r.score == null ? null : esc01(r.score, 300, 900)]);
+      // Capacidade: geração de caixa e peso da dívida
+      const cap = r.ebitda <= 0 ? 0 : media([esc01(r.dle, 4.5, 1), esc01(r.mg, 0, 0.18), esc01(r.ml, -0.02, 0.08)]);
+      // Capital: patrimônio e liquidez
+      const cpt = r.pl <= 0 ? 0 : media([esc01(r.pla, 0.10, 0.50), esc01(r.lc, 0.8, 1.8)]);
+      // Condições: setor, tempo de atividade e concentração
+      const cnd = media([{ baixo: 1, medio: 0.6, alto: 0.2 }[r.setor], esc01(r.anos, 1, 10), esc01(r.conc, 0.25, 0.05)]);
+      // Colateral: garantia e quanto cobre do pedido
+      const g = GAR[r.gar], cob = r.sol > 0 ? lim(r.garv * g[1] / r.sol, 0, 1) : 0, col = r.gar === "nenhuma" ? 0 : r.gar === "aval" ? 0.35 : 0.3 + 0.7 * cob;
+      r.cs = [["Caráter", car, 30], ["Capacidade", cap, 25], ["Capital", cpt, 20], ["Condições", cnd, 10], ["Colateral", col, 15]];
+      r.nota = Math.round(r.cs.reduce((s, [, v, p]) => s + v * p, 0));
+      r.travas = [];
+      if (r.restr === "relevantes") r.travas.push("restrições relevantes");
+      if (r.pl <= 0) r.travas.push("patrimônio líquido negativo ou zero");
+      if (r.ebitda <= 0) r.travas.push("EBITDA negativo ou zero");
+      if (r.atraso != null && r.atraso > 30) r.travas.push("atraso médio acima de 30 dias");
+      let ix = RAT.findIndex(x => r.nota >= x[0]); if (r.travas.length) ix = Math.max(ix, 3); // trava: no máximo D
+      const [, rat, leit, pd, fpl, fmes] = RAT[ix]; Object.assign(r, { rat, leit, pd });
+      r.necessidade = r.compras * (r.prazo / 30 + 0.25); // compras no prazo + folga de uma semana
+      r.capacidade = Math.min(r.pl * fpl, r.rec / 12 * fmes);
+      r.garLiq = r.garv * g[1];
+      r.semGar = Math.max(0, Math.min(r.necessidade, r.capacidade));
+      r.sugerido = Math.min(r.necessidade, r.semGar + r.garLiq);
+      r.aprovado = Math.min(r.sol, r.sugerido);
+      r.exp = r.aprovado; r.lgd = Math.max(0.1, 0.6 - g[2] * cob * (r.gar === "aval" ? 0 : 1) - (r.gar === "aval" ? 0.05 : 0));
+      r.pe = r.exp * r.pd * r.lgd * (r.prazo / 365 + 0.25); // perda esperada no horizonte do prazo (+3 meses de renovação)
+      r.cdi = cdiAtual; r.custo = r.cdi != null ? r.aprovado * ((1 + r.cdi / 100) ** (r.prazo / 365) - 1) : null;
+      r.decisao = rat === "E" ? "Negar crédito a prazo: vender só à vista ou com garantia integral" : r.aprovado >= r.sol ? "Aprovar o limite solicitado" : r.aprovado > 0 ? "Aprovar com limite menor que o solicitado" : "Negar crédito a prazo";
+      return r;
+    },
+    tabela(r) { return [["Item", "Valor"], ["Rating", `${r.rat} · ${r.leit} (nota ${r.nota}/100)`], ["Decisão", r.decisao], ["Limite solicitado", brl(r.sol)], ["Necessidade (compras no prazo + folga)", brl(r.necessidade)],
+      ["Capacidade (PL e faturamento do cliente)", brl(r.capacidade)], ["Garantias aproveitadas", brl(r.garLiq)], ["Limite sugerido", brl(r.sugerido)], ["Limite aprovado", brl(r.aprovado)],
+      ["Perda esperada no período", brl(r.pe)], ["Custo de financiar o prazo (CDI)", r.custo == null ? "—" : brl(r.custo)],
+      ...r.cs.map(([n, v, p]) => [`${n} (peso ${p})`, `${Math.round(v * 100)}/100`]),
+      ["Liquidez corrente", r.lc == null ? "—" : num(r.lc, 2)], ["Dívida líquida / EBITDA", r.dle == null ? "—" : num(r.dle, 2) + "x"], ["Margem EBITDA", pc(r.mg, 1)], ["Margem líquida", pc(r.ml, 1)], ["PL / ativo total", pc(r.pla, 1)]]; },
+    pintar() {
+      const r = this.calc(), t = this.tabela(r), cor = { A: "inherit", B: "inherit", C: "inherit", D: "var(--hot)", E: "var(--hot)" }[r.rat];
+      $("co").innerHTML = `<p class="big" style="color:${cor}">Rating ${r.rat} · ${brl(r.aprovado)}</p><p class="sub">${esc(r.decisao)}. ${esc(r.leit)}, nota ${r.nota} de 100.${r.travas.length ? ` Travado em D ou pior por: ${esc(r.travas.join(", "))}.` : ""}</p>
+        <div class="kpi"><div><span>${dica("Limite de crédito", "Limite sugerido")}</span><b>${brl(r.sugerido)}</b></div><div><span>${dica("Exposição", "Necessidade")}</span><b>${brl(r.necessidade)}</b></div><div><span>${dica("Perda esperada")}</span><b>${brl(r.pe)}</b></div><div><span>${dica("Dívida líquida / EBITDA")}</span><b>${r.dle == null ? "—" : num(r.dle, 2) + "x"}</b></div></div>${T3(t[0], t.slice(1))}`;
+    },
+    rel() {
+      const r = this.calc(), t = this.tabela(r), fr = r.cs.filter(x => x[1] < 0.5).map(x => x[0].toLowerCase()), fo = r.cs.filter(x => x[1] >= 0.75).map(x => x[0].toLowerCase());
+      const cond = { A: ["Limite revisto a cada 12 meses ou se o atraso passar de 15 dias."], B: ["Revisão semestral do limite e das demonstrações.", "Bloqueio de novos pedidos com atraso acima de 15 dias."],
+        C: ["Revisão trimestral; pedir balancete atualizado.", "Considerar garantia (duplicatas ou seguro de crédito) para passar do limite.", "Bloqueio com atraso acima de 10 dias."],
+        D: ["Vender a prazo só dentro do limite garantido; acima disso, à vista ou antecipado.", "Prazo menor (até 30 dias) e acompanhamento semanal."], E: ["Vender à vista ou com pagamento antecipado.", "Reavaliar só com novas demonstrações ou garantia integral."] }[r.rat];
+      return { titulo: `Análise de crédito: ${r.nome}`, resumo: `${r.nome} recebe rating ${r.rat} (${r.leit.toLowerCase()}, nota ${r.nota} de 100). ${r.decisao}: limite de ${brl(r.aprovado)} para ${brl(r.sol)} pedidos, com prazo de ${r.prazo} dias. Perda esperada de ${brl(r.pe)} no período.`,
+        destaques: [{ rotulo: "Rating", valor: `${r.rat} (${r.nota}/100)` }, { rotulo: "Limite aprovado", valor: brl(r.aprovado) }, { rotulo: "Perda esperada", valor: brl(r.pe) }, { rotulo: "Dívida líquida / EBITDA", valor: r.dle == null ? "—" : num(r.dle, 2) + "x" }],
+        analise: `A nota combina os 5 Cs do crédito: caráter (histórico de pagamento, restrições e bureau), capacidade (geração de caixa e peso da dívida), capital (patrimônio e liquidez), condições (setor, tempo de atividade e concentração) e colateral (garantias).${fo.length ? ` Pontos fortes: ${fo.join(", ")}.` : ""}${fr.length ? ` Pontos fracos: ${fr.join(", ")}.` : ""}${r.travas.length ? ` O rating foi limitado a D por: ${r.travas.join(", ")}.` : ""}\n\nO limite é o menor entre a necessidade (compras de ${brl(r.compras)} por mês no prazo de ${r.prazo} dias, mais uma semana de folga: ${brl(r.necessidade)}) e a capacidade do cliente pelo rating (parte do PL e meses de faturamento: ${brl(r.capacidade)}), somado às garantias aproveitadas (${brl(r.garLiq)}).\n\nNa ponta financeira: dívida líquida de ${brl(r.dl)}${r.dle != null ? ` (${num(r.dle, 2)}x o EBITDA)` : ""}, liquidez corrente de ${r.lc == null ? "—" : num(r.lc, 2)} e margem EBITDA de ${pc(r.mg, 1)}.${r.custo != null ? ` Financiar ${r.prazo} dias de prazo sobre o limite custa cerca de ${brl(r.custo)} pelo CDI de ${num(r.cdi)}% ao ano.` : ""}`,
+        graficos: [{ tipo: "barras", titulo: "Nota por critério (0 a 100)", unidade: "pontos", rotulos: r.cs.map(x => x[0]), series: [{ nome: "Nota", valores: r.cs.map(x => Math.round(x[1] * 100)) }] },
+          { tipo: "colunas", titulo: "Limite: pedido, necessidade, capacidade e aprovado", unidade: "R$", rotulos: ["Solicitado", "Necessidade", "Capacidade", "Aprovado"], series: [{ nome: "R$", valores: [r.sol, r.necessidade, r.capacidade, r.aprovado].map(Math.round) }] }],
+        tabela: { titulo: "Parecer de crédito", colunas: t[0], linhas: t.slice(1) },
+        recomendacoes: [...cond, ...(r.conc > 0.15 ? ["Concentração alta: o cliente pesa mais de 15% do faturamento; avaliar seguro de crédito."] : []), "Registrar o parecer e a aprovação conforme a alçada da política de crédito."],
+        verificar: ["Demonstrações recentes e assinadas pelo contador (de preferência auditadas)", "Consulta ao bureau e ao Cadastro Positivo (Lei 12.414/2011) e certidões de protesto", "Pesos, faixas de rating e PD da política interna: os do app são indicativos", "Garantia formalizada (contrato de cessão, apólice ou carta de fiança)"],
+        glossario: ["5 Cs do crédito", "Rating de crédito", "Limite de crédito", "Exposição", "Perda esperada", "PD", "LGD", "Score de bureau"].map(G),
+        fontes: [{ nome: "Método da equipe (Tiago · Tesouraria e Recebíveis): 5 Cs do crédito; CPC 48 (perda esperada); Lei 12.414/2011 (Cadastro Positivo); Lei 5.474/1968 (duplicatas)" }] };
+    },
+    on() {
+      const go = () => this.pintar();
+      lerPainelDados().then(d => { if (!$("co")) return; const c = d && d.indicadores && (d.indicadores.itens || []).find(x => x.id === "CDI"); if (c) cdiAtual = c.valor; go(); });
+      $("cbal").onclick = () => { const u = window.BAL && BAL.ultimo && BAL.ultimo();
+        if (!u) { $("cbalm").textContent = "Abra antes a Análise do balancete com o balancete do cliente."; return; }
+        const { G, T, R, an } = u.m, set = (id, v) => { $(id).value = Math.round(v); };
+        set("cr", R.RL * an); set("ce", R.EBITDA * an); set("cl", R.LL * an); set("cpl", R.PLf); set("cac", G.AC); set("cpc", G.PC); set("cd", T.divida); set("cx", T.caixa); set("cat", R.AT);
+        if (u.empresa) $("cn").value = u.empresa.split(" · ")[0];
+        $("cbalm").textContent = `Números trazidos da Análise do balancete${u.empresa ? " (" + u.empresa + ")" : ""}${an !== 1 ? ", anualizados" : ""}.`; go(); };
+      for (const e of document.querySelectorAll("#tw input, #tw select")) e.addEventListener("input", go);
+      ligar("c", () => this.rel(), { tipo: "Análise de crédito", especialista: "Tiago · Tesouraria e Recebíveis" }, () => this.tabela(this.calc())); go();
+    },
+  };
+  const lista = [emp, inv, pre, fol, res, cre];
   window.CALC = {
     ferramentas: lista.map(f => ({ id: f.id, rotulo: f.rotulo, html: () => f.html(), on: () => f.on() })),
     usar: u => { ({ esc, brl, num, dica, glossario, q, lerPainelDados } = u); $ = id => { const w = document.getElementById("tw"); return w ? w.querySelector("#" + id) : null; }; }, GLOSS,

@@ -87,6 +87,27 @@
     contem("Balancete", "Mostra o balancete fechado", t.textContent, "Balancete fechado");
   });
 
+  /* ---------- análise de crédito ---------- */
+  await teste("Crédito", "Rating, limite e travas", async () => {
+    await ferramenta("credito"); await W(200);
+    const big = () => tw().querySelector("#co .big").textContent, lim = () => { const m = big().match(/R\$ ([\d.]+),(\d\d)/); return m ? +m[1].replace(/\./g, "") + m[2] / 100 : NaN; };
+    const r0 = big(), l0 = lim();
+    ok("Crédito", "Cliente do exemplo recebe rating A ou B", /Rating [AB]/.test(r0), r0);
+    ok("Crédito", "Limite não passa do solicitado", l0 <= 600000 && l0 > 0, r0);
+    campo("cre", "relevantes"); const r1 = big(), l1 = lim();
+    ok("Crédito", "Restrições relevantes travam em D ou E", /Rating [DE]/.test(r1), r1);
+    campo("cg", "fianca"); campo("cgv", 300000); const l2 = lim();
+    ok("Crédito", "Fiança bancária aumenta o limite", l2 > l1, `${l1} → ${l2}`);
+    campo("cre", "nao"); campo("cg", "nenhuma"); campo("cgv", 0); campo("cv", 50000); const l3 = lim();
+    igual("Crédito", "Limite pela necessidade: R$ 50 mil x (60/30 + 0,25)", l3, 112500, 0.01);
+  });
+  await teste("Crédito", "Usar a Análise do balancete", async () => {
+    const t = await ferramenta("balancete"); t.querySelector("#bex").click(); await W(300);
+    await ferramenta("credito"); tw().querySelector("#cbal").click(); await W(100);
+    igual("Crédito", "Receita trazida do balancete", +tw().querySelector("#cr").value, 23600000);
+    igual("Crédito", "EBITDA trazido do balancete", +tw().querySelector("#ce").value, 3920000);
+  });
+
   /* ---------- agenda ---------- */
   await teste("Agenda", "Feriados e vencimentos", () => {
     const G = A.AGENDA._t, iso = d => d.toISOString().slice(0, 10), O = id => G.OBR.find(o => o.id === id);

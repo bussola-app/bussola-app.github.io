@@ -60,6 +60,7 @@ Em Ferramentas (`calculadoras.js`), com as mesmas contas dos scripts das skills 
 - **Investimento** (cfo-br): VPL, TIR, payback simples e descontado, índice de lucratividade.
 - **Preço pelo markup divisor** (custos-br): tributos por dentro (Tema 69), Simples, despesas, margem e tributos por fora (IPI, CBS, IBS).
 - **Salário líquido e custo do empregado** (folha-br, tabelas de 2026): INSS, IRRF com a redução da Lei 15.270/2025, encargos, provisões e custo por hora.
+- **Análise de crédito de cliente**: 5 Cs com pesos, rating A a E, limite pelo menor entre necessidade (compras no prazo) e capacidade (PL e faturamento), garantias, perda esperada (CPC 48) e custo do prazo pelo CDI; traz os números da Análise do balancete.
 - **Rescisão** (custo-demissao-calculator): sem justa causa, pedido, acordo e justa causa; aviso proporcional com projeção, 13º e férias por avos, multa e saque do FGTS, custo para a empresa.
 
 ## Agenda e histórico
@@ -71,5 +72,5 @@ Aba **Agenda** (`agenda.js`), tudo guardado só no navegador:
 
 ## Estrutura, testes e instalação
 - **Arquivos:** `index.html` (só a página), `app.css`, `app.js` (navegação, atendimento, painel, importação e demais telas), `relatorio.js`, `balancete.js`, `calculadoras.js` e `agenda.js`.
-- **Testes:** abra `/testes/` no navegador (67 verificações: contas das calculadoras contra os scripts das skills, balancete, vencimentos, Word e PDF, e todas as telas sem erro). O GitHub Actions roda os mesmos testes a cada push (`.github/workflows/testes.yml`).
+- **Testes:** abra `/testes/` no navegador (75 verificações: contas das calculadoras contra os scripts das skills, balancete, vencimentos, Word e PDF, e todas as telas sem erro). O GitHub Actions roda os mesmos testes a cada push (`.github/workflows/testes.yml`).
 - **Instalar (PWA):** no celular ou no computador, o navegador oferece "Instalar o app" (ou "Adicionar à tela inicial" no iPhone). Sem internet, abre com a última cópia guardada (`sw.js`); cotações e IA precisam de internet.
