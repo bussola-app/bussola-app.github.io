@@ -533,6 +533,10 @@ let BASE=null,carregando=null;
 async function base(){
   if(BASE)return BASE;
   if(!carregando)carregando=(async()=>{
+    /* fora do claude.ai: a base vem do Supabase (tabelas ncm_arvore, ncm_itens e comex_fontes); se falhar, usa o arquivo */
+    if(!(window.claude&&claude.use))try{const e=$("prog");if(e)e.textContent="Carregando as tabelas oficiais do banco de dados…";
+      const q=await fetch(SB_URL+"/rest/v1/rpc/comex_base",{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:"{}"});
+      if(q.ok){const j=await q.json();if(j&&j.itens&&Object.keys(j.itens).length){BASE=j;return BASE}}}catch(e){}
     const r=await fetch("dados-comex.json");if(!r.ok)throw new Error("HTTP "+r.status);
     const tot=+r.headers.get("content-length")||0,rd=r.body.getReader();let rec=0;const ch=[];
     for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);rec+=value.length;const e=$("prog");if(e)e.textContent=`Carregando as tabelas oficiais: ${Math.round(rec/1024)} KB${tot?" de "+Math.round(tot/1024)+" KB":""}`}
