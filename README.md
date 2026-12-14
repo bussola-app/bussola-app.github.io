@@ -15,7 +15,7 @@ App da equipe de especialistas (finanças, controladoria, fiscal, comex, custos,
 | Scripts | `scripts/tabelas-comex.py` (monta a base a partir das tabelas oficiais), `scripts/painel-mercado.py` (coleta o painel) |
 
 ## Segurança
-- A chave do Supabase no `index.html` é a **publicável** (feita para ir no navegador). Ela só lê: `app_painel`, `ncm_arvore`, `ncm_itens`, as colunas leves de `comex_fontes` e a função `comex_base`. Gravar, apagar e as funções de carga (schema `privado`) exigem o dono do projeto.
+- A chave do Supabase no `index.html` é a **publicável** (feita para ir no navegador). Ela só lê: `app_painel`, `ncm_arvore`, `ncm_itens`, `comex_fontes` e a função `comex_base`. Gravar, apagar e as funções de carga (schema `privado`) exigem o dono do projeto.
 - A extensão `http` só existe durante a carga da base (`privado.comex_carregar` cria e remove).
 - O navegador guarda a base de comex (IndexedDB) e só baixa de novo quando a versão no banco muda.
 - A biblioteca de planilhas (SheetJS no cdnjs) carrega com verificação de integridade (SRI).
