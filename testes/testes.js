@@ -139,6 +139,29 @@
     igual("Demonstrações", "Tela: anexo preenche a receita", +tw().querySelector("#cr").value, 30000000);
     contem("Demonstrações", "Tela: mostra a linha usada", tw().querySelector("#cdr").textContent, "Total do patrimônio líquido");
   });
+  await teste("Demonstrações", "Conferência pelos totais", async () => {
+    const base = [["Total do ativo circulante", "500"], ["Total do ativo não circulante", "400"], ["Total do ativo", "900"], ["Total do passivo circulante", "300"],
+      ["Total do passivo não circulante", "200"], ["Total do patrimônio líquido", "400"], ["Total do passivo e patrimônio líquido", "900"]];
+    const c1 = A.DEM.extrair(base, 0).conferencia;
+    ok("Demonstrações", "Totais certos: as 3 conferências batem", c1.length === 3 && c1.every(c => c[1]), JSON.stringify(c1));
+    const troca = base.map(r => r[0] === "Total do ativo circulante" ? [r[0], "800"] : r); // dígito trocado (5 → 8)
+    const c2 = A.DEM.extrair(troca, 0);
+    ok("Demonstrações", "Dígito trocado: conferência acusa e avisa", c2.conferencia.some(c => !c[1]) && c2.nota.some(n => /não bate/.test(n)));
+  });
+  await teste("Demonstrações", "OCR: PDF escaneado e foto", async () => {
+    const arq = async (n, t) => new A.File([await (await fetch("arquivos/" + n)).blob()], n, { type: t });
+    let L; try { L = await A.DEM.ler(await arq("demonstracoes-escaneado.pdf", "application/pdf"), () => {}); }
+    catch (e) { ok("Demonstrações", "OCR carregou (precisa de internet)", false, e.message); return; }
+    const r = A.DEM.extrair(L, 0), C = r.campos;
+    ok("Demonstrações", "PDF escaneado passa pelo OCR", !!r.ocr && r.ocr.paginas === 2, JSON.stringify(r.ocr));
+    igual("Demonstrações", "OCR: receita líquida", C.cr && C.cr.v, 30000000); igual("Demonstrações", "OCR: patrimônio líquido", C.cpl && C.cpl.v, 10700000);
+    igual("Demonstrações", "OCR: ativo total", C.cat && C.cat.v, 21000000); igual("Demonstrações", "OCR: dívida bancária", C.cd && C.cd.v, 5200000);
+    igual("Demonstrações", "OCR: EBITDA (EBIT + depreciação)", C.ce && C.ce.v, 4750000);
+    ok("Demonstrações", "OCR: totais conferidos e batendo", r.conferencia.length >= 2 && r.conferencia.every(c => c[1]), JSON.stringify(r.conferencia));
+    const F = A.DEM.extrair(await A.DEM.ler(await arq("dre-foto.jpg", "image/jpeg"), () => {}), 0).campos;
+    igual("Demonstrações", "Foto da DRE: receita líquida (em mil, sem cabeçalho de unidade)", F.cr && F.cr.v, 30000);
+    igual("Demonstrações", "Foto da DRE: lucro líquido", F.cl && F.cl.v, 2150);
+  });
   await teste("Crédito", "Usar a Análise do balancete", async () => {
     const t = await ferramenta("balancete"); t.querySelector("#bex").click(); await W(300);
     await ferramenta("credito"); tw().querySelector("#cbal").click(); await W(100);

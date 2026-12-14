@@ -6,6 +6,8 @@
   const XLSX_URL = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
   const PDF_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", PDF_SRI = "sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==";
   const WRK_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js", WRK_SRI = "sha512-BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw==";
+  const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", TESS_SRI = "sha512-mpQLT7yiRJ06RkhNTYhVnvvr3c71il3h+wEI16ICc+fnFHxrBRoJrMmDJ8iBY04+U/FgTj7xah5Vbltq5pg+aQ==";
+  let aviso = () => {}; // mensagens de progresso para a tela
   const script = (src, sri) => new Promise((ok, er) => { const s = document.createElement("script"); s.src = src; if (sri) { s.integrity = sri; s.crossOrigin = "anonymous"; } s.referrerPolicy = "no-referrer"; s.onload = ok; s.onerror = () => er(new Error("Não deu para carregar o leitor (" + src.split("/").pop() + ").")); document.head.appendChild(s); });
 
   /* ---------- leitura dos arquivos em linhas de texto: [[célula, célula, ...], ...] ---------- */
@@ -19,6 +21,31 @@
     const wb = XLSX.read(await fl.arrayBuffer()), L = [];
     for (const n of wb.SheetNames) L.push([n], ...XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, blankrows: false }));
     return L;
+  }
+  /* ---------- OCR (Tesseract.js, português): para PDF escaneado e fotos ---------- */
+  let wk = null;
+  async function ocrWorker() {
+    if (wk) return wk;
+    if (!window.Tesseract) await script(TESS_URL, TESS_SRI);
+    aviso("Preparando o OCR (na 1ª vez baixa o modelo de português, cerca de 10 MB)…");
+    wk = await Tesseract.createWorker("por", 1, { logger: m => { if (m.status === "recognizing text") aviso(`Lendo a imagem: ${Math.round(m.progress * 100)}%`); } });
+    await wk.setParameters({ preserve_interword_spaces: "1", tessedit_pageseg_mode: "6" }); // 6 = bloco único: lê a linha inteira, do rótulo aos valores
+    return wk;
+  }
+  // cada linha do OCR vira uma lista de palavras (o rótulo é refeito juntando as palavras antes do 1º número)
+  async function ocr(img, pag) {
+    const w = await ocrWorker(), { data } = await w.recognize(img, { rotateAuto: true }), L = [];
+    for (const b of data.blocks || []) for (const pa of b.paragraphs || []) for (const ln of pa.lines || []) {
+      const ws = (ln.words || []).filter(x => x.text.trim()); if (!ws.length) continue;
+      L.push(ws.map(x => x.text.trim().replace(/[|]/g, "")));
+    }
+    if (!L.length && data.text) for (const t of data.text.split(/\n/)) if (t.trim()) L.push(t.trim().split(/\s+/));
+    L.push(["— página " + pag + " (OCR, confiança " + Math.round(data.confidence || 0) + "%) —"]);
+    return { L, conf: data.confidence || 0 };
+  }
+  async function imagem(fl) {
+    const url = URL.createObjectURL(fl);
+    try { const r = await ocr(url, 1); r.L.ocr = { paginas: 1, conf: r.conf }; return r.L; } finally { URL.revokeObjectURL(url); }
   }
   async function pdf(fl) {
     if (!window.pdfjsLib) await script(PDF_URL, PDF_SRI);
@@ -37,10 +64,19 @@
         L.push(cel); }
       L.push(["— página " + p + " —"]);
     }
-    if (L.filter(l => l.length > 1).length < 5) throw new Error("O PDF parece ser imagem (escaneado): não há texto para ler. Use o Excel ou digite os valores.");
-    return L;
+    if (L.filter(l => l.length > 1).length >= 5) return L;
+    // sem texto: PDF escaneado → renderiza cada página e passa o OCR
+    const O = [], n = Math.min(doc.numPages, 12); let conf = 0;
+    for (let p = 1; p <= n; p++) {
+      aviso(`PDF escaneado: OCR da página ${p} de ${n}…`);
+      const pg = await doc.getPage(p), vp = pg.getViewport({ scale: 2.5 }), cv = document.createElement("canvas");
+      cv.width = vp.width; cv.height = vp.height; const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: cx, viewport: vp, intent: "print" }).promise; // print: não depende de requestAnimationFrame (aba em segundo plano)
+      const r = await ocr(cv, p); O.push(...r.L); conf += r.conf;
+    }
+    O.ocr = { paginas: n, conf: conf / n };
+    return O;
   }
-  async function ler(fl) { return /\.pdf$/i.test(fl.name) ? pdf(fl) : /\.(csv|txt)$/i.test(fl.name) ? csv(fl) : xlsx(fl); }
+  async function ler(fl, cb) { if (cb) aviso = cb; return /\.pdf$/i.test(fl.name) ? pdf(fl) : /\.(png|jpe?g|webp|bmp|gif)$/i.test(fl.name) || /^image\//.test(fl.type) ? imagem(fl) : /\.(csv|txt)$/i.test(fl.name) ? csv(fl) : xlsx(fl); }
 
   /* ---------- reconhecimento das linhas ---------- */
   const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9()/ ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -74,6 +110,9 @@
     ["cpc", "Passivo circulante", [/^(total do )?passivo circulante$/, /^passivo circulante\b/], /nao circulante/],
     ["cat", "Ativo total", [/^(total do ativo|ativo total|total ativo|ativo)$/], null],
     ["cx", "Caixa e equivalentes", [/^caixa e equivalentes( de caixa)?$/, /^caixa e equivalentes/, /^disponibilidades?$/, /^disponivel$/, /^caixa e bancos/], /variacao|aumento|reducao|liquido (gerado|aplicado)|inicio|fim do/],
+    ["_anc", "Ativo não circulante", [/^(total do )?ativo nao circulante$/, /^ativo nao circulante\b/, /^(total do )?realizavel a longo prazo e permanente/], null],
+    ["_pnc", "Passivo não circulante", [/^(total do )?passivo nao circulante$/, /^passivo nao circulante\b/, /^exigivel a longo prazo/], null],
+    ["_ptot", "Total do passivo e PL", [/^total do passivo e (do )?patrimonio liquido/, /^passivo e patrimonio liquido$/, /^total (geral )?do passivo$/, /^passivo total$/], null],
     ["_div", "Empréstimos, financiamentos e debêntures", [/^emprestimos( e financiamentos)?\b/, /^financiamentos?\b/, /^debentures\b/, /^emprestimos,? financiamentos e debentures/], /(captac|pagamento|amortizac|juros pagos|partes relacionadas|mutuo|a receber|concedid)/],
   ];
   function unidade(L) {
@@ -102,7 +141,16 @@
       if (!achou._da) nota.push("EBITDA = resultado operacional (a depreciação não apareceu nas demonstrações; some-a se tiver a DFC ou as notas)."); }
     if (out.cpc && out.cpc.v < 0) out.cpc.v = -out.cpc.v; // passivo às vezes vem negativo
     if (out.cpl && out.cat && Math.abs(out.cpl.v) > Math.abs(out.cat.v)) nota.push("O PL ficou maior que o ativo total: confira a unidade e as linhas.");
-    return { campos: out, unidade: u, nota, linhas: ls.length };
+    // conferência pelos totais (pega dígito trocado no OCR ou linha errada)
+    const confs = [], A = x => x == null ? null : Math.abs(x), perto = (a, b) => Math.abs(a - b) <= Math.max(2 * u, Math.abs(b) * 0.001);
+    const cat = A(V("cat")), cac = A(V("cac")), anc = A(V("_anc")), cpc = A(V("cpc")), pnc = A(V("_pnc")), cpl = V("cpl"), ptot = A(V("_ptot"));
+    if (cat != null && cac != null && anc != null) confs.push(["Ativo circulante + não circulante = ativo total", perto(cac + anc, cat), cac + anc, cat]);
+    if (cat != null && ptot != null) confs.push(["Ativo total = passivo total + PL", perto(ptot, cat), ptot, cat]);
+    if (cat != null && cpc != null && pnc != null && cpl != null) confs.push(["Passivo circulante + não circulante + PL = ativo total", perto(cpc + pnc + cpl, cat), cpc + pnc + cpl, cat]);
+    const ocrInfo = L.ocr || null;
+    if (ocrInfo) nota.push(`Lido por OCR (${ocrInfo.paginas} página${ocrInfo.paginas > 1 ? "s" : ""}, confiança média ${Math.round(ocrInfo.conf)}%): confira cada número com o documento.`);
+    if (confs.some(c => !c[1])) nota.push("Algum total não bate: veja a conferência e corrija o campo com dígito trocado.");
+    return { campos: out, unidade: u, nota, linhas: ls.length, conferencia: confs, ocr: ocrInfo };
   }
   window.DEM = { ler, extrair, _numero: numero, _linha: linha, CAMPOS };
 })();

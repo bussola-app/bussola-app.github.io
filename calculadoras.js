@@ -388,7 +388,7 @@
     html: () => `<section class="p"><h3>Análise de crédito de cliente</h3>
       <div class="f"><label><span>Cliente</span><input id="cn" type="text" value="Cliente Exemplo S.A."></label>${inp("cs", "Limite solicitado (R$)", 600000)}${inp("cp", "Prazo de pagamento (dias)", 60)}${inp("cv", "Compras previstas por mês (R$)", 250000)}</div>
       <fieldset><legend>Demonstrações do cliente (último ano)</legend>
-        <div class="f" data-nohist><label><span>Anexar balanço e DRE (Excel, CSV ou PDF com texto; pode ser mais de um arquivo)</span><input id="cdf" type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" multiple></label>
+        <div class="f" data-nohist><label><span>Anexar balanço e DRE (Excel, CSV, PDF ou foto; PDF escaneado e foto passam por OCR)</span><input id="cdf" type="file" accept=".xlsx,.xls,.csv,.txt,.pdf,.png,.jpg,.jpeg,.webp,image/*" multiple></label>
           <label><span>Coluna de valores</span><select id="cdcol"><option value="0">1ª coluna (em geral, o ano mais recente)</option><option value="1">2ª coluna (ano anterior)</option></select></label>
           <label><span>Unidade dos valores</span><select id="cdun"><option value="auto">Detectar no arquivo</option><option value="1">Reais</option><option value="1000">Milhares de reais (R$ mil)</option><option value="1000000">Milhões de reais</option></select></label></div>
         <div class="relbar" style="margin:6px 0 10px"><button type="button" class="g" id="cbal">Usar a Análise do balancete</button><small id="cdm">Nada é enviado: o arquivo é lido só no navegador.</small></div><div id="cdr"></div>
@@ -480,16 +480,19 @@
         const r = DEM.extrair(demRows, +$("cdcol").value), un = $("cdun").value, fator = un === "auto" ? 1 : +un / r.unidade, C = r.campos;
         const nomes = { cr: "Receita líquida", ce: "EBITDA", cl: "Lucro líquido", cpl: "Patrimônio líquido", cac: "Ativo circulante", cpc: "Passivo circulante", cd: "Dívida bancária", cx: "Caixa", cat: "Ativo total" };
         const linhas = Object.entries(nomes).map(([id, n]) => { const c = C[id]; if (c) $(id).value = Math.round(c.v * fator);
-          return `<tr><td>${n}</td><td>${c ? esc(c.de) : "<i>não encontrada: digite</i>"}</td><td>${c ? brl(Math.round(c.v * fator)) : "—"}</td></tr>`; });
+          if (r.ocr && c) $(id).style.outline = "2px dashed var(--ouro, #c9a227)"; else $(id).style.outline = "";
+          return `<tr><td>${n}</td><td>${c ? esc(c.de) + (r.ocr ? " <small>(OCR: conferir)</small>" : "") : "<i>não encontrada: digite</i>"}</td><td>${c ? brl(Math.round(c.v * fator)) : "—"}</td></tr>`; });
+        const conf = (r.conferencia || []).map(([t, okk, a, b]) => `<tr><td>${okk ? "✓" : "✗"} ${esc(t)}</td><td>${brl(Math.round(a * fator))}</td><td>${brl(Math.round(b * fator))}</td><td>${okk ? "bate" : "<b>não bate: diferença " + brl(Math.round((a - b) * fator)) + "</b>"}</td></tr>`).join("");
         const ach = Object.keys(C).length, uTxt = { 1: "reais", 1000: "milhares de reais", 1000000: "milhões de reais" }[un === "auto" ? r.unidade : +un];
         $("cdr").innerHTML = `<div class="scroll"><table class="mem"><thead><tr><th>Campo</th><th>Linha usada no arquivo</th><th>Valor</th></tr></thead><tbody>${linhas.join("")}</tbody></table></div>
+          ${conf ? `<div class="scroll"><table class="mem" id="cdconf"><thead><tr><th>Conferência pelos totais</th><th>Soma</th><th>Total no arquivo</th><th>Resultado</th></tr></thead><tbody>${conf}</tbody></table></div>` : ""}
           <p class="note">${ach} de 9 campos preenchidos a partir de ${esc(demNome)} · valores em ${uTxt}${un === "auto" ? " (detectado)" : ""}. Confira cada linha; os campos continuam editáveis abaixo.${r.nota.map(n => " " + esc(n)).join("")}</p>`;
         $("cdm").textContent = ach ? "Demonstrações lidas." : "Não reconheci as linhas. Confira se o arquivo tem os nomes das contas (ex.: Receita líquida, Patrimônio líquido).";
         go();
       };
       $("cdf").addEventListener("change", async e => {
         const fs = [...e.target.files]; if (!fs.length) return; $("cdm").textContent = "Lendo " + (fs.length > 1 ? fs.length + " arquivos" : fs[0].name) + "…";
-        try { demRows = []; for (const f of fs) demRows.push(...await DEM.ler(f)); demNome = fs.map(f => f.name).join(", "); aplicarDem(); }
+        try { demRows = []; let oc = null; for (const f of fs) { const L = await DEM.ler(f, t => { $("cdm") && ($("cdm").textContent = t); }); demRows.push(...L); if (L.ocr) oc = oc ? { paginas: oc.paginas + L.ocr.paginas, conf: (oc.conf + L.ocr.conf) / 2 } : L.ocr; } demRows.ocr = oc; demNome = fs.map(f => f.name).join(", "); aplicarDem(); }
         catch (err) { demRows = null; $("cdm").textContent = (err && err.message) || "Não deu para abrir o arquivo."; }
         e.target.value = "";
       });
