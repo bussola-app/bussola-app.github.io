@@ -111,7 +111,7 @@ function ranquear(itens: Item[], kw: string[], recente: boolean) {
 /* redação pelo Gemini (opcional): só liga se o segredo GEMINI_API_KEY existir no Supabase.
    O modelo recebe apenas a pergunta e os trechos achados agora, e deve responder só com base neles. */
 const chave = () => Deno.env.get("GEMINI_API_KEY") || "";
-const MODELOS = [Deno.env.get("GEMINI_MODEL") || "", "gemini-flash-latest", "gemini-2.5-flash"].filter(Boolean);
+const MODELOS = [Deno.env.get("GEMINI_MODEL") || "", "gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"].filter(Boolean);
 const usos = new Map<string, number[]>();
 function limite(ip: string) { // até 30 redações por hora por endereço, para não esgotar a cota gratuita
   const agora = Date.now(), l = (usos.get(ip) || []).filter((t) => agora - t < 3600e3);
@@ -129,22 +129,23 @@ async function redigir(q: string, esp: string, itens: Item[], trechos: { texto: 
     `Responda só com JSON: {"resumo":"2 a 4 frases com a resposta direta","analise":"2 ou 3 parágrafos separados por \\n\\n",` +
     `"secoes":[{"titulo":"...","texto":"parágrafos; listas com '- ' no início da linha"}],"recomendacoes":["ação objetiva"],` +
     `"verificar":["o que conferir na fonte oficial"],"glossario":[{"termo":"sigla","significado":"explicação simples"}]}`;
+  let ult = "";
   for (const m of MODELOS) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-        method: "POST", signal: AbortSignal.timeout(40000),
+        method: "POST", signal: AbortSignal.timeout(25000),
         headers: { "Content-Type": "application/json", "x-goog-api-key": chave() },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json" } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", ...(/2\.5/.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } }),
       });
-      if (r.status === 404) continue; // modelo trocado de nome: tenta o próximo
+      if (r.status === 404 || r.status >= 500) { ult = "Gemini HTTP " + r.status + " em " + m; continue; } // modelo trocado de nome ou fora do ar: tenta o próximo
       if (!r.ok) return { erro: "Gemini HTTP " + r.status };
       const j = await r.json();
       const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
       const v = JSON.parse(t.replace(/^```(json)?|```$/g, "").trim());
       return { modelo: m, ...v };
-    } catch (e) { return { erro: String(e).slice(0, 120) }; }
+    } catch (e) { ult = String(e).slice(0, 80) + " em " + m; } // demorou demais: tenta o próximo
   }
-  return { erro: "modelo do Gemini não encontrado" };
+  return { erro: ult || "modelo do Gemini não encontrado" };
 }
 
 Deno.serve(async (req) => {
@@ -153,6 +154,11 @@ Deno.serve(async (req) => {
   const esp = (U.searchParams.get("esp") || "").slice(0, 120), querTexto = U.searchParams.get("redigir") !== "0";
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "?";
   const json = (v: unknown, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
+  if (U.searchParams.get("diag") === "modelos" && chave()) { // lista só os nomes dos modelos liberados para a chave (nunca a chave)
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": chave() } });
+    const j = await r.json().catch(() => ({}));
+    return json({ status: r.status, modelos: (j.models || []).filter((x: any) => (x.supportedGenerationMethods || []).includes("generateContent")).map((x: any) => x.name) });
+  }
   if (q.length < 3) return json({ erro: "Escreva a pergunta." }, 400);
   const ck = sem(q) + "|" + sem(esp) + "|" + querTexto, c = cache.get(ck);
   if (c && Date.now() - c.t < TTL) return json(c.v);
