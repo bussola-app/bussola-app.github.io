@@ -185,18 +185,19 @@ async function buscaOnline(q,a){
     const r=await fetch(SB_URL+"/functions/v1/busca?q="+encodeURIComponent(q)+(a?"&esp="+encodeURIComponent(a[1]+", especialista em "+a[2].split(":")[0]):""));
     const d=await r.json();if(!r.ok)throw new Error(d&&d.erro||"HTTP "+r.status);
     out.textContent="";
-    if(!d.trechos.length){out.textContent="Não achei nada nas fontes públicas consultadas agora. Tente outras palavras (ex.: o número da lei ou o assunto).";return null}
     const dt=x=>/^\d{4}-\d{2}-\d{2}/.test(x)?x.slice(8,10)+"/"+x.slice(5,7)+"/"+x.slice(0,4):x;
     const ok=d.fontes.filter(f=>f.ok),quando=new Date(d.consultado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
     const R=d.redacao&&!d.redacao.erro&&d.redacao.resumo?d.redacao:null,A=x=>Array.isArray(x)?x:[];
+    if(!d.trechos.length&&!R){out.textContent=d.redacao&&/limite/.test(d.redacao.erro||"")?"Muitas perguntas nesta hora; tente de novo mais tarde.":"Não achei nada nas fontes públicas consultadas agora. Tente outras palavras (ex.: o número da lei ou o assunto).";return null}
+    const comFontes=d.itens.length>0;
     const fontes=d.itens.slice(0,12).map((x,i)=>({nome:(R?"["+(i+1)+"] ":"")+x.fonte+" · "+x.titulo,url:x.url}));
     const trechos={titulo:"Trechos encontrados agora",texto:d.trechos.map(t=>"- "+t.texto+" ["+t.fonte+(t.data?", "+dt(t.data):"")+"]").join("\n")};
     if(R)return {titulo:q,resumo:R.resumo,
-      destaques:[{rotulo:"Consultado em",valor:quando},{rotulo:"Fontes que responderam",valor:ok.length+" de "+d.fontes.length},{rotulo:"Resultados",valor:String(d.itens.length)},{rotulo:"Redação",valor:"Gemini, só com as fontes"}],
-      analise:(R.analise||"")+"\n\nResposta redigida pelo Gemini apenas com o que foi achado agora nas fontes públicas; os números entre colchetes remetem às fontes no fim do relatório.",
-      secoes:[...A(R.secoes),trechos],
-      tabela:{titulo:"Resultados encontrados",colunas:["#","Fonte","Título","Data"],linhas:d.itens.slice(0,12).map((x,i)=>[String(i+1),x.fonte,x.titulo,dt(x.data)])},
-      graficos:[],recomendacoes:A(R.recomendacoes),verificar:A(R.verificar).length?R.verificar:["Texto final da norma no Planalto ou no DOU"],glossario:A(R.glossario),fontes};
+      destaques:[{rotulo:"Consultado em",valor:quando},{rotulo:"Fontes que responderam",valor:ok.length+" de "+d.fontes.length},{rotulo:"Resultados",valor:String(d.itens.length)},{rotulo:"Redação",valor:comFontes?"Gemini, com as fontes e o especialista":"Gemini, conhecimento do especialista"}],
+      analise:(R.analise||"")+"\n\n"+(comFontes?"Resposta redigida pelo Gemini com o que foi achado agora nas fontes públicas (os números entre colchetes remetem às fontes no fim do relatório) e, quando elas não bastam, com o conhecimento técnico do especialista.":"Nenhuma fonte pública sobre o tema foi achada agora: a resposta foi redigida pelo Gemini com o conhecimento técnico do especialista. Confira na fonte oficial o que estiver marcado com [VERIFICAR]."),
+      secoes:[...A(R.secoes),...(d.trechos.length?[trechos]:[])],
+      ...(comFontes?{tabela:{titulo:"Resultados encontrados",colunas:["#","Fonte","Título","Data"],linhas:d.itens.slice(0,12).map((x,i)=>[String(i+1),x.fonte,x.titulo,dt(x.data)])}}:{}),
+      graficos:[],recomendacoes:A(R.recomendacoes),verificar:A(R.verificar).length?R.verificar:["Norma ou pronunciamento na fonte oficial (Planalto, DOU, CPC)"],glossario:A(R.glossario),fontes:comFontes?fontes:[]};
     return {titulo:"Busca online: "+q,
       resumo:d.trechos.slice(0,2).map(t=>t.texto+" ("+t.fonte+(t.data?", "+dt(t.data):"")+")").join(" "),
       destaques:[{rotulo:"Consultado em",valor:quando},{rotulo:"Fontes que responderam",valor:ok.length+" de "+d.fontes.length},{rotulo:"Resultados",valor:String(d.itens.length)}],
