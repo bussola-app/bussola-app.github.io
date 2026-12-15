@@ -1,0 +1,15 @@
+# Segredos — NUNCA versionar (repositório é público)
+.env
+.env.*
+*.key
+*.pem
+secrets.*
+service-role*.txt
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+# Lixo de sistema/editor
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
