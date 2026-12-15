@@ -152,15 +152,16 @@ async function redigir(q: string, esp: string, itens: Item[], trechos: { texto: 
   for (const m of MODELOS) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-        method: "POST", signal: AbortSignal.timeout(25000),
+        method: "POST", signal: AbortSignal.timeout(40000),
         headers: { "Content-Type": "application/json", "x-goog-api-key": chave() },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 4096, responseMimeType: "application/json", ...(/2\.5/.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 6144, responseMimeType: "application/json", ...(/2\.5/.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } }),
       });
       if (r.status === 404 || r.status >= 500) { ult = "Gemini HTTP " + r.status + " em " + m; continue; } // modelo trocado de nome ou fora do ar: tenta o próximo
       if (!r.ok) return { erro: "Gemini HTTP " + r.status };
       const j = await r.json();
       const t = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
-      const v = JSON.parse(t.replace(/^```(json)?|```$/g, "").trim());
+      const tx = t.replace(/^```(json)?|```$/g, "").trim(), i0 = tx.indexOf("{"), i1 = tx.lastIndexOf("}");
+      const v = JSON.parse(i0 >= 0 && i1 > i0 ? tx.slice(i0, i1 + 1) : tx); // tolera texto antes/depois do JSON
       return { modelo: m, ...v };
     } catch (e) { ult = String(e).slice(0, 80) + " em " + m; } // demorou demais: tenta o próximo
   }
