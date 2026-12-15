@@ -137,17 +137,24 @@ async function redigir(q: string, esp: string, itens: Item[], trechos: { texto: 
     `Responda à pergunta em português do Brasil, curto, direto e prático, no padrão brasileiro (CPC/IFRS, CLT, legislação fiscal). ` + regraFontes +
     `Não invente número de lei, artigo, data, alíquota ou valor: quando citar um, marque com [VERIFICAR] se não tiver certeza. ` +
     `Diferencie proposta (PEC, PL em tramitação) de norma já em vigor. Não peça dados pessoais.\n\n` +
+    `Exemplo obrigatório: a PRIMEIRA seção se chama "Exemplo prático" e traz um caso concreto de uma empresa brasileira, com números ` +
+    `(R$, %, dias), mostrando a conta passo a passo; diga que os números são ilustrativos. ` +
+    `A "tabela" é sempre preenchida: se a pergunta envolve algo que mudou (lei nova, reforma tributária, regra, alíquota ou prazo alterado), ` +
+    `ela é um quadro de-para com as colunas "Item", "Antes", "Depois" e "Impacto"; se nada mudou, ela mostra o exemplo numérico ` +
+    `com as colunas "Etapa", "Cálculo" e "Valor". Quando o exemplo comparar valores (antes x depois, cenários, custos), inclua 1 gráfico.\n\n` +
     `Pergunta: ${q}\n\n` + (itens.length ? `Fontes:\n${base}\n\n` : "") +
     `Responda só com JSON: {"resumo":"2 a 4 frases com a resposta direta","analise":"2 ou 3 parágrafos separados por \\n\\n",` +
-    `"secoes":[{"titulo":"...","texto":"parágrafos; listas com '- ' no início da linha"}],"recomendacoes":["ação objetiva"],` +
-    `"verificar":["o que conferir na fonte oficial"],"glossario":[{"termo":"sigla","significado":"explicação simples"}]}`;
+    `"secoes":[{"titulo":"Exemplo prático","texto":"caso com números, passo a passo"},{"titulo":"...","texto":"parágrafos; listas com '- ' no início da linha"}],` +
+    `"tabela":{"titulo":"De-para ou Exemplo numérico","colunas":["..."],"linhas":[["..."]]},` +
+    `"graficos":[{"tipo":"barras|colunas|linha","titulo":"o que o gráfico mostra","unidade":"R$|%|dias","rotulos":["..."],"series":[{"nome":"...","valores":[0]}]}],` +
+    `"recomendacoes":["ação objetiva"],"verificar":["o que conferir na fonte oficial"],"glossario":[{"termo":"sigla","significado":"explicação simples"}]}`;
   let ult = "";
   for (const m of MODELOS) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
         method: "POST", signal: AbortSignal.timeout(25000),
         headers: { "Content-Type": "application/json", "x-goog-api-key": chave() },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", ...(/2\.5/.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 4096, responseMimeType: "application/json", ...(/2\.5/.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } }),
       });
       if (r.status === 404 || r.status >= 500) { ult = "Gemini HTTP " + r.status + " em " + m; continue; } // modelo trocado de nome ou fora do ar: tenta o próximo
       if (!r.ok) return { erro: "Gemini HTTP " + r.status };
