@@ -162,7 +162,7 @@ function html(o, m) {
   ${o.tabelas.map(t => `<section><h3>${esc(t.titulo)}</h3>${tab(t.colunas, t.linhas)}</section>`).join("")}
   ${sec("Recomendações", lista(o.recomendacoes))}${sec("Pontos a verificar", lista(o.verificar))}
   ${o.glossario.length ? `<section><h3>Glossário</h3><dl>${o.glossario.map(g => `<dt>${esc(g.termo)}</dt><dd>${esc(g.significado)}</dd>`).join("")}</dl></section>` : ""}
-  ${o.fontes.length ? `<section class="rel-f"><h3>Fontes</h3><ul>${o.fontes.map(f => `<li>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nome)}</a>` : esc(f.nome)}</li>`).join("")}</ul></section>` : ""}
+  ${o.fontes.length ? `<section class="rel-f"><h3>Fontes</h3><ul>${o.fontes.map(f => `<li>${/^https?:\/\//.test(f.url) ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nome)}</a>` : esc(f.nome)}</li>`).join("")}</ul></section>` : ""}
   <p class="rel-n">Gerado pela Bússola. Informação de apoio: confira normas, alíquotas e prazos na fonte oficial antes de decidir.</p>
 </article>`;
 }

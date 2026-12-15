@@ -118,6 +118,13 @@ function limite(ip: string) { // até 30 redações por hora por endereço, para
   if (l.length >= 30) return false;
   l.push(agora); usos.set(ip, l); if (usos.size > 2000) usos.clear(); return true;
 }
+// teto geral por endereço (vale para toda busca, não só a redação): protege as fontes externas e o compute
+const buscas = new Map<string, number[]>();
+function limiteGeral(ip: string) { // até 40 buscas por minuto por endereço
+  const agora = Date.now(), l = (buscas.get(ip) || []).filter((t) => agora - t < 60e3);
+  if (l.length >= 40) return false;
+  l.push(agora); buscas.set(ip, l); if (buscas.size > 5000) buscas.clear(); return true;
+}
 async function redigir(q: string, esp: string, itens: Item[], trechos: { texto: string; fonte: string; url: string; data: string }[]) {
   const base = itens.slice(0, 12).map((x, i) => `[${i + 1}] ${x.fonte} · ${x.titulo} · ${x.data}\n${x.texto.slice(0, 700)}`).join("\n\n");
   const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "long" }).format(new Date());
@@ -154,7 +161,12 @@ Deno.serve(async (req) => {
   const esp = (U.searchParams.get("esp") || "").slice(0, 120), querTexto = U.searchParams.get("redigir") !== "0";
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "?";
   const json = (v: unknown, s = 200) => new Response(JSON.stringify(v), { status: s, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
-  if (U.searchParams.get("diag") === "modelos" && chave()) { // lista só os nomes dos modelos liberados para a chave (nunca a chave)
+  if (!limiteGeral(ip)) return json({ erro: "Muitas buscas seguidas; tente daqui a pouco." }, 429);
+  // diagnóstico (lista os nomes dos modelos liberados para a chave, nunca a chave): só com o segredo DIAG_TOKEN e o token certo
+  const diagTok = Deno.env.get("DIAG_TOKEN") || "";
+  if (U.searchParams.get("diag") === "modelos") {
+    if (!diagTok || U.searchParams.get("token") !== diagTok) return json({ erro: "diag indisponível" }, 403);
+    if (!chave()) return json({ erro: "sem chave" }, 400);
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": chave() } });
     const j = await r.json().catch(() => ({}));
     return json({ status: r.status, modelos: (j.models || []).filter((x: any) => (x.supportedGenerationMethods || []).includes("generateContent")).map((x: any) => x.name) });
