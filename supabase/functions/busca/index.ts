@@ -20,7 +20,7 @@ const SIGLAS: Record<string, string> = { pec: "PEC", pl: "PL", plp: "PLP", mp: "
 const cache = new Map<string, { t: number; v: unknown }>();
 const TTL = 15 * 60 * 1000;
 
-const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const sem = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const limpa = (s: string) => String(s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 const termos = (q: string) => [...new Set(sem(q).split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w)))];
 const https = (u: string) => (/^https:\/\//.test(u) ? u : "");
@@ -128,11 +128,16 @@ function limiteGeral(ip: string) { // até 40 buscas por minuto por endereço
 async function redigir(q: string, esp: string, itens: Item[], trechos: { texto: string; fonte: string; url: string; data: string }[]) {
   const base = itens.slice(0, 12).map((x, i) => `[${i + 1}] ${x.fonte} · ${x.titulo} · ${x.data}\n${x.texto.slice(0, 700)}`).join("\n\n");
   const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "long" }).format(new Date());
+  // com fontes: cita as que tratam do assunto e completa com o conhecimento técnico; sem fontes: responde como especialista
+  const regraFontes = itens.length
+    ? `Use as fontes abaixo, buscadas agora na internet, quando tratarem do assunto, e cite-as pelo número entre colchetes, ex.: [2]. ` +
+      `Se elas não bastarem, complete com seu conhecimento técnico de especialista e deixe claro o que não veio das fontes. `
+    : `Nenhuma fonte pública sobre o tema foi achada agora: responda com seu conhecimento técnico de especialista, sem citar fontes numeradas. `;
   const prompt = `Hoje é ${hoje}. Você é ${esp || "o especialista"} da Bússola, que atende gestores de empresas brasileiras. ` +
-    `Responda à pergunta em português do Brasil, curto e direto, USANDO SÓ as fontes abaixo, que foram buscadas agora na internet. ` +
-    `Cite as fontes pelo número entre colchetes, ex.: [2]. Se as fontes não bastarem para responder, diga isso com clareza e o que falta. ` +
-    `Não invente número de lei, artigo, data ou valor. Diferencie proposta (PEC, PL em tramitação) de norma já em vigor.\n\n` +
-    `Pergunta: ${q}\n\nFontes:\n${base}\n\n` +
+    `Responda à pergunta em português do Brasil, curto, direto e prático, no padrão brasileiro (CPC/IFRS, CLT, legislação fiscal). ` + regraFontes +
+    `Não invente número de lei, artigo, data, alíquota ou valor: quando citar um, marque com [VERIFICAR] se não tiver certeza. ` +
+    `Diferencie proposta (PEC, PL em tramitação) de norma já em vigor. Não peça dados pessoais.\n\n` +
+    `Pergunta: ${q}\n\n` + (itens.length ? `Fontes:\n${base}\n\n` : "") +
     `Responda só com JSON: {"resumo":"2 a 4 frases com a resposta direta","analise":"2 ou 3 parágrafos separados por \\n\\n",` +
     `"secoes":[{"titulo":"...","texto":"parágrafos; listas com '- ' no início da linha"}],"recomendacoes":["ação objetiva"],` +
     `"verificar":["o que conferir na fonte oficial"],"glossario":[{"termo":"sigla","significado":"explicação simples"}]}`;
@@ -200,7 +205,7 @@ Deno.serve(async (req) => {
   })();
   const its = rk.itens.slice(0, 20);
   let redacao: unknown = null;
-  if (querTexto && chave() && its.length) redacao = limite(ip) ? await redigir(q, esp, its, rk.trechos) : { erro: "limite de respostas redigidas por hora" };
+  if (querTexto && chave()) redacao = limite(ip) ? await redigir(q, esp, its, rk.trechos) : { erro: "limite de respostas redigidas por hora" };
   const v = { pergunta: q, consultado_em: new Date().toISOString(), sigla: sig, recente, trechos: rk.trechos, itens: its, fontes: status,
     gemini: chave() ? "ligado" : "sem chave", redacao };
   if (!(redacao && (redacao as any).erro)) cache.set(ck, { t: Date.now(), v });
