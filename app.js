@@ -52,7 +52,7 @@ const num=(v,d=2)=>v.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFrac
 /* glossário: significado das siglas e legendas usadas no app e nos relatórios */
 const GLOSS={
  "Variação":"Quanto o preço mudou desde o fechamento anterior, em %. ▲ verde = subiu; ▼ vermelho = caiu; ■ = estável.",
- "Linha do mês":"Mini gráfico com os fechamentos dos últimos 30 dias. Verde se o último valor está acima do primeiro; vermelho se está abaixo.",
+ "Linha do mês":"Mini gráfico com os fechamentos dos últimos 30 dias. A cor segue a variação do dia, igual à seta: verde se subiu hoje, vermelho se caiu.",
  "Ibovespa":"Principal índice da bolsa brasileira (B3): média das ações mais negociadas, em pontos.",
  "S&P 500":"Índice das 500 maiores empresas dos Estados Unidos, em pontos.",
  "pts":"Pontos: unidade dos índices de bolsa; não é valor em reais.",
@@ -253,9 +253,9 @@ const fmtV=c=>c.id==="BTC"||c.id==="BTCUSD"?c.valor.toLocaleString("pt-BR",{maxi
 const fmtD=v=>(v>0?"+":"")+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
 const cl=v=>v>0.005?"alta":v<-0.005?"baixa":"neutro";
 const seta=v=>v>0.005?"▲":v<-0.005?"▼":"■";
-function spark(s){if(!s||s.length<2)return"";const mn=Math.min(...s),mx=Math.max(...s),r=mx-mn||1;
+function spark(s,v){if(!s||s.length<2)return"";const mn=Math.min(...s),mx=Math.max(...s),r=mx-mn||1;
   const pts=s.map((v,i)=>`${(i/(s.length-1)*100).toFixed(1)},${(28-(v-mn)/r*26).toFixed(1)}`).join(" ");
-  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${s[s.length-1]>=s[0]?"#5fd38d":"#ff8a8a"}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${(v==null?s[s.length-1]-s[0]:v)>=0?"#5fd38d":"#ff8a8a"}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
 const NCAT=[["reforma","Reforma tributária"],["juridico","Jurídico e tribunais"],["mercado","Mercado e economia"]];
 let painelSub=null,painelAba="reforma";
 function quandoTxt(q){if(!q)return"";const[d,h]=q.split(" "),[a,m,dd]=d.split("-");const hoje=new Date(),hj=`${hoje.getFullYear()}-${String(hoje.getMonth()+1).padStart(2,"0")}-${String(hoje.getDate()).padStart(2,"0")}`;return d===hj?`Hoje, ${h}`:`${dd}/${m} ${h}`}
@@ -264,9 +264,9 @@ function pintarPainel(p){
   const C=Array.isArray(p.cotacoes)?p.cotacoes:[],N=Array.isArray(p.noticias)?p.noticias:[];
   const item=c=>`<span>${esc(c.nome)}<b>${esc(c.un==="pts"?"":c.un+" ")}${esc(fmtV(c))}</b><em class="${cl(c.var)}" style="font-style:normal">${seta(c.var)} ${esc(fmtD(c.var))}</em></span>`;
   const fita=C.map(item).join("");$("tick").innerHTML=fita?`<div class="tr">${fita}${fita}</div>`:"";
-  const grupo=(g,n)=>{const L=C.filter(c=>c.grupo===g);return L.length?`<p class="cotg">${n}</p>`+L.map(c=>`<div class="cot"><span><b>${esc(c.nome)}</b><small>${esc(c.id)} · ${esc(c.hora||"")}</small></span>${spark(c.serie)}<span class="v">${esc(c.un==="pts"?"":c.un+" ")}${esc(fmtV(c))}</span><span class="d ${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</span></div>`).join(""):""};
+  const grupo=(g,n)=>{const L=C.filter(c=>c.grupo===g);return L.length?`<p class="cotg">${n}</p>`+L.map(c=>`<div class="cot"><span><b>${esc(c.nome)}</b><small>${esc(c.id)} · ${esc(c.hora||"")}</small></span>${spark(c.serie,c.var)}<span class="v">${esc(c.un==="pts"?"":c.un+" ")}${esc(fmtV(c))}</span><span class="d ${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</span></div>`).join(""):""};
   const M=C.filter(c=>c.grupo==="moedas");
-  const moe=M.length?`<p class="cotg">Moedas e cripto</p><div class="moe">${M.map(c=>`<div title="${esc(c.id)} · ${esc(c.hora||"")}"><small>${esc(c.nome)}${q(c.id==="BTCUSD"?"BTC":c.id)}</small><b>${esc(c.un+" ")}${esc(fmtV(c))}</b><em class="${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</em>${spark(c.serie)}</div>`).join("")}</div>`:"";
+  const moe=M.length?`<p class="cotg">Moedas e cripto</p><div class="moe">${M.map(c=>`<div title="${esc(c.id)} · ${esc(c.hora||"")}"><small>${esc(c.nome)}${q(c.id==="BTCUSD"?"BTC":c.id)}</small><b>${esc(c.un+" ")}${esc(fmtV(c))}</b><em class="${cl(c.var)}">${seta(c.var)} ${esc(fmtD(c.var))}</em>${spark(c.serie,c.var)}</div>`).join("")}</div>`:"";
   $("mk-cot").innerHTML=(moe+grupo("bolsa","Bolsa"))||`<p class="sub">Sem cotações gravadas ainda.</p>`;
   const I=p.indicadores||{},n2=v=>v==null?"—":v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
   const ink=s=>{if(!s||s.length<2)return"";const mn=Math.min(...s),mx=Math.max(...s),r=mx-mn||1;return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${s.map((v,i)=>`${(i/(s.length-1)*100).toFixed(1)},${(28-(v-mn)/r*26).toFixed(1)}`).join(" ")}" fill="none" stroke="#8fb8e0" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`};
