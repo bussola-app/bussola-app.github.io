@@ -44,8 +44,8 @@
     return { L, conf: data.confidence || 0 };
   }
   async function imagem(fl) {
-    const url = URL.createObjectURL(fl);
-    try { const r = await ocr(url, 1); r.L.ocr = { paginas: 1, conf: r.conf }; return r.L; } finally { URL.revokeObjectURL(url); }
+    // o arquivo vai direto ao OCR: um endereço blob: seria barrado pela Content-Security-Policy (connect-src)
+    const r = await ocr(fl, 1); r.L.ocr = { paginas: 1, conf: r.conf }; return r.L;
   }
   async function pdf(fl) {
     if (!window.pdfjsLib) await script(PDF_URL, PDF_SRI);
