@@ -2,8 +2,8 @@
 
 App da equipe de especialistas (finanças, controladoria, fiscal, comex, custos, jurídico e outras áreas): apresentação, recepção, abas de especialistas, módulos e calculadora de importação com NCM, TEC, listas Gecex e TIPI.
 
-- **Página:** https://bussola-app.github.io/
-- **Versão com especialistas** (respostas pelo Claude de quem acessa): https://bussola-app.github.io/especialistas/
+- **Página:** https://bussola-9zi.pages.dev/
+- **Versão com especialistas** (respostas pelo Claude de quem acessa): https://bussola-9zi.pages.dev/especialistas/
 
 ## Onde fica cada coisa
 | O quê | Onde |
