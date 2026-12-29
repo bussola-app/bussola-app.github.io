@@ -151,7 +151,7 @@ Pedido: ${q}`,{modelTier:"quick"});
 const CTX={marina:"Use a skill comex-br: valor aduaneiro = FOB+frete+seguro+capatazia; II sobre o VA (TEC; Ex-tarifário reduz para BK/BIT sem similar nacional, Res. Gecex 512/2023); IPI sobre VA+II; PIS-Imp 2,10% e COFINS-Imp 9,65% sobre o VA (regra geral, Lei 10.865/2004); AFRMM 8% do frete marítimo de longo curso; taxa do Siscomex R$ 115,67 + valor por adição; ICMS por dentro; Reporto até 31/12/2028 (Lei 14.787/2023); a partir de 01/01/2027 (EC 132, ADCT arts. 126 e 127; LC 214/2025): PIS/COFINS extintos e trocados pela CBS (alíquota de referência menos 0,1 p.p., a fixar pelo Senado), IBS de 0,1%, IPI zerado salvo produtos com industrialização incentivada na ZFM; base da CBS/IBS na importação = VA + II + IS + Siscomex + AFRMM + antidumping, sem IPI, ICMS e ISS (art. 69); crédito no regime regular, inclusive Presumido (art. 78), e integral e imediato para bens de capital (art. 108)."};
 function persona(a){return `Hoje é ${new Date().toLocaleDateString("pt-BR")}. ${BUSCA?"Você tem busca na web: para leis, PECs, emendas, medidas provisórias, decretos, alíquotas, índices, prazos e qualquer fato recente ou pedido de 'última', 'atual' ou 'vigente', pesquise antes de responder, prefira fontes oficiais (planalto.gov.br, camara.leg.br, senado.leg.br, gov.br, DOU) e ponha em fontes os links que encontrou. Nunca diga que não consegue buscar em tempo real.":"Sem busca na web nesta resposta: diga até que data vai a sua informação e marque [VERIFICAR] o que pode ter mudado."} Você é ${a[1]}, especialista em ${a[2]} da equipe da Bússola. Atende gestores de empresas brasileiras (finanças, controladoria, fiscal, operações e jurídico). Responda em português do Brasil, curto e direto, no padrão brasileiro (CPC/IFRS e legislação vigente). Marque [VERIFICAR] o que depender de norma, alíquota ou data que possa ter mudado. Skills de referência: ${a[3].join(", ")}. ${CTX[a[0]]||""}`}
 async function pedir(prompt,out,btn,json){
-  if(!sample){out.innerHTML=`As respostas dos especialistas ficam na versão com especialistas da Bússola: <a href="https://bussola-app.github.io/especialistas/" target="_blank" rel="noopener">abrir a versão com especialistas</a>.`;return null}
+  if(!sample){out.innerHTML=`As respostas dos especialistas ficam na versão com especialistas da Bússola: <a href="https://bussola-9zi.pages.dev/especialistas/" target="_blank" rel="noopener">abrir a versão com especialistas</a>.`;return null}
   btn.disabled=true;const t0=Date.now();
   const tk=()=>{out.innerHTML=`<span class="espera"><i></i>${BUSCA?"Pesquisando na web e ":""}${json?(BUSCA?"montando":"Montando")+" o relatório: resumo, análise e gráficos":(BUSCA?"pensando":"Pensando")}… ${Math.round((Date.now()-t0)/1000)} s</span>`};tk();const iv=setInterval(tk,1000);
   try{
@@ -275,7 +275,7 @@ function pintarPainel(p){
   const F=I.focus,fo=F?`<p class="cotg">Projeções do mercado${q("Focus")} <small style="text-transform:none;letter-spacing:0">mediana de ${esc(F.data)}</small></p><table class="foc"><thead><tr><th>Indicador</th>${F.anos.map(a=>`<th>${esc(a)}</th>`).join("")}</tr></thead><tbody>${F.linhas.map(l=>`<tr><td>${esc(l.nome)}</td>${l.v.map(v=>`<td>${v==null?"—":(l.un==="R$"?"R$ ":"")+n2(v)+(l.un==="R$"?"":"%")}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
   if($("mk-ind"))$("mk-ind").innerHTML=(it?`<p class="cotg">Juros e inflação</p><div class="moe">${it}</div>`:"")+(pt?`<p class="cotg">Câmbio oficial (Banco Central)</p><div class="moe">${pt}</div>`:"")+fo||`<p class="sub">Indicadores ainda não gravados; entram na próxima atualização.</p>`;
   window.__painel=p;
-  $("mk-at").textContent=p.atualizado?`Atualizado em ${p.atualizado}`:"";
+  $("mk-at").textContent=(p.cotacoes_em?`Cotações de ${p.cotacoes_em} · `:"")+(p.atualizado?`indicadores e notícias de ${p.atualizado}`:"");
   const lista=()=>{const L=N.filter(n=>n.cat===painelAba);
     $("mk-not").innerHTML=L.length?L.map(n=>`<li><small><i>${esc(n.fonte)}</i> · ${esc(quandoTxt(n.quando))}</small>${/^https:\/\//.test(n.link)?`<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.titulo)}</a>`:esc(n.titulo)}</li>`).join(""):`<li class="sub">Nenhuma manchete nesta seção agora.</li>`;
     for(const b of document.querySelectorAll(".nt button"))b.setAttribute("aria-selected",b.dataset.c===painelAba)};
@@ -290,7 +290,7 @@ async function painelSupabase(msg){
       if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();
       if(j.length&&j[0].dados)pintarPainel(j[0].dados);else msg("O painel ainda não foi atualizado.")}
     catch(e){msg("Não deu para ler o painel agora.")}};
-  await ler();const id=setInterval(ler,5*60*1000);painelSub=()=>clearInterval(id);
+  await ler();const id=setInterval(ler,60*1000);painelSub=()=>clearInterval(id);
 }
 /* dados do painel para outras telas (ex.: PTAX na calculadora de importação) */
 async function lerPainelDados(){
@@ -317,7 +317,7 @@ const PAINEL=`<section class="blk" style="margin-top:0"><div class="mkh"><h2 cla
   <section class="p"><h3>Cotações</h3><div id="mk-cot"><p class="sub">Carregando…</p></div>
     <p class="leg"><span>${dica("Variação","▲▼ variação do dia")}</span><span>${dica("Linha do mês","linha: últimos 30 dias")}</span><span>${dica("ON")} · ${dica("PN")}: tipos de ação</span><span>${dica("pts")}: pontos do índice</span></p>
     ${glossario(["Variação","Linha do mês","USD","EUR","GBP","CNY","BTC","Ibovespa","S&P 500","Código","ON","PN","pts"])}
-    <p class="aviso">Fontes: AwesomeAPI ou Yahoo Finance (câmbio e bitcoin; dólar, euro, libra e yuan em reais) e Yahoo Finance (bolsa, fechamento do último pregão). Valores informativos, com atraso; não são recomendação de investimento.</p></section>
+    <p class="aviso">Fontes: AwesomeAPI ou Yahoo Finance (câmbio e bitcoin; dólar, euro, libra e yuan em reais) e Yahoo Finance (bolsa, fechamento do último pregão). Cotações atualizadas a cada minuto das 9h às 19h em dias úteis; a bolsa pela fonte gratuita tem atraso de cerca de 15 minutos. Valores informativos; não são recomendação de investimento.</p></section>
   <section class="p"><div class="nt" role="tablist" id="mk-tabs">${NCAT.map(([c,n])=>`<button type="button" role="tab" data-c="${c}" aria-selected="${c===painelAba}">${n}</button>`).join("")}</div>
     <ul class="nl" id="mk-not"></ul>
     <p class="aviso">Manchetes com link para o veículo de origem: Receita Federal, Agência Senado, Agência Câmara, Conjur, InfoMoney e Google Notícias.</p></section>

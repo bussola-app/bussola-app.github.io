@@ -149,15 +149,8 @@ async function feed(fonte: string, url: string, tipo: string) {
   return out;
 }
 
-Deno.serve(async () => {
-  const U = Deno.env.get("SUPABASE_URL")!, K = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const h = { apikey: K, Authorization: `Bearer ${K}`, "Content-Type": "application/json" };
-  const resp = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
-  // não refaz se a última coleta foi há pouco (protege as fontes e a cota se alguém chamar a função em sequência)
-  const ult = await fetch(`${U}/rest/v1/app_painel?id=eq.atual&select=atualizado_em`, { headers: h }).then((r) => r.json()).catch(() => []);
-  if (ult[0] && Date.now() - +new Date(ult[0].atualizado_em) < INTERVALO_MIN * 60000) return resp({ ok: true, pulou: "atualizado há menos de " + INTERVALO_MIN + " min" });
-
-  const falhas: string[] = [];
+/* cotações (moedas, cripto e bolsa): usadas na coleta completa e na rápida, de minuto em minuto */
+async function cotacoes(falhas: string[]) {
   const cot: unknown[] = [];
   try { cot.push(...await cambio()); } catch (e) {
     falhas.push("câmbio: " + e);
@@ -174,6 +167,21 @@ Deno.serve(async () => {
   }
   const acoes = await Promise.allSettled(ACOES.map((a) => acao(...a)));
   acoes.forEach((r, i) => r.status === "fulfilled" ? cot.push(r.value) : falhas.push(`${ACOES[i][0]}: ${r.reason}`));
+  return cot;
+}
+
+Deno.serve(async (req) => {
+  const U = Deno.env.get("SUPABASE_URL")!, K = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const h = { apikey: K, Authorization: `Bearer ${K}`, "Content-Type": "application/json" };
+  const resp = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
+  const modo = await req.json().then((b) => b?.modo).catch(() => "");
+  if (modo === "cotacoes") return rapida(U, h, resp);
+  // não refaz se a última coleta foi há pouco (protege as fontes e a cota se alguém chamar a função em sequência)
+  const ult = await fetch(`${U}/rest/v1/app_painel?id=eq.atual&select=atualizado_em`, { headers: h }).then((r) => r.json()).catch(() => []);
+  if (ult[0] && Date.now() - +new Date(ult[0].atualizado_em) < INTERVALO_MIN * 60000) return resp({ ok: true, pulou: "atualizado há menos de " + INTERVALO_MIN + " min" });
+
+  const falhas: string[] = [];
+  const cot = await cotacoes(falhas);
   const ind = await indicadores(falhas);
   const fs = await Promise.allSettled(FEEDS.map((f) => feed(...f)));
   const nots: { titulo: string; quando: string; cat: string }[] = [];
@@ -188,9 +196,26 @@ Deno.serve(async () => {
   }
   if (!cot.length && !final.length) return resp({ ok: false, falhas }, 502);
   const dados = { atualizado: fmt(new Date(), { day: "2-digit", month: "2-digit", year: "numeric" }) + " " + fmt(new Date(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
-    cotacoes: cot, indicadores: ind, noticias: final };
+    cotacoes: cot, indicadores: ind, noticias: final, cotacoes_em: hora(new Date()), cotacoes_ts: Date.now() };
   const w = await fetch(`${U}/rest/v1/app_painel?on_conflict=id`, { method: "POST", headers: { ...h, Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({ id: "atual", dados, atualizado_em: new Date().toISOString() }) });
   if (!w.ok) return resp({ ok: false, gravar: w.status, erro: await w.text() }, 500);
   return resp({ ok: true, cotacoes: cot.length, indicadores: ind.itens.length, ptax: ind.ptax.length, focus: !!ind.focus, noticias: final.length, porCat, falhas });
 });
+
+/* coleta rápida: só as cotações, sem mexer em indicadores e manchetes nem em atualizado_em
+   (a coleta completa, de hora em hora, continua usando atualizado_em para o intervalo de 10 min) */
+const INTERVALO_RAPIDO_S = 45;
+async function rapida(U: string, h: Record<string, string>, resp: (o: unknown, s?: number) => Response) {
+  const ult = await fetch(`${U}/rest/v1/app_painel?id=eq.atual&select=dados`, { headers: h }).then((r) => r.json()).catch(() => []);
+  const dados = ult[0]?.dados;
+  if (!dados) return resp({ ok: false, erro: "painel ainda sem coleta completa" }, 409);
+  if (dados.cotacoes_ts && Date.now() - dados.cotacoes_ts < INTERVALO_RAPIDO_S * 1000) return resp({ ok: true, pulou: "cotações de menos de " + INTERVALO_RAPIDO_S + " s" });
+  const falhas: string[] = [];
+  const cot = await cotacoes(falhas);
+  if (!cot.length) return resp({ ok: false, falhas }, 502);
+  const novo = { ...dados, cotacoes: cot, cotacoes_em: hora(new Date()), cotacoes_ts: Date.now() };
+  const w = await fetch(`${U}/rest/v1/app_painel?id=eq.atual`, { method: "PATCH", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify({ dados: novo }) });
+  if (!w.ok) return resp({ ok: false, gravar: w.status, erro: await w.text() }, 500);
+  return resp({ ok: true, modo: "cotacoes", cotacoes: cot.length, falhas });
+}
